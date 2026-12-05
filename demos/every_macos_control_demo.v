@@ -1329,7 +1329,8 @@ fn main() {
 				assert w.get_qr_code_payload('pro_qr') == 'https://vlang.io'
 				w.set_video_timeline_playhead('pro_nle_timeline', 64.0)
 				assert w.get_video_timeline_playhead('pro_nle_timeline') == 64.0
-				w.set_mixer_channel_levels('pro_daw_mixer', [90.0, 82.0, 88.0, 94.0, 72.0, 79.0, 85.0, 96.0])
+				w.set_mixer_channel_levels('pro_daw_mixer', [90.0, 82.0, 88.0, 94.0, 72.0, 79.0,
+					85.0, 96.0])
 				assert w.get_mixer_channel_level('pro_daw_mixer', 0) == 90.0
 				w.set_curve_editor_points('pro_bezier_curve', 0.25, 0.10, 0.25, 1.00)
 				assert w.get_curve_editor_css('pro_bezier_curve') == 'cubic-bezier(0.25, 0.10, 0.25, 1.00)'
@@ -1342,11 +1343,25 @@ fn main() {
 				w.set_gamepad_state('pro_gamepad', 0.5, -0.5, -0.25, 0.75, 0x0F)
 				assert w.get_gamepad_buttons('pro_gamepad') == 0x0F
 			}
-			w.set_treemap_chart_data('pro_treemap', ['Textures', 'Shaders', 'Audio', 'UI'], [500.0, 300.0, 150.0, 80.0])
+			w.set_treemap_chart_data('pro_treemap', ['Textures', 'Shaders', 'Audio', 'UI'], [
+				500.0,
+				300.0,
+				150.0,
+				80.0,
+			])
 			w.set_box_plot_medians('pro_boxplot', [2.8, 5.1, 8.9, 16.5])
-			w.set_quadrant_chart_points('pro_quadrant', [90.0, 74.0, 60.0, 64.0], [92.0, 64.0, 36.0, 84.0])
-			w.set_mind_map_root('pro_mind_map', 'SimpleGUI v2.5', ['AppKit', 'Metal 3', 'Studio', 'BI'])
-			w.set_er_diagram_tables('pro_er_schema', ['accounts', 'sessions'], ['PK id INT|email TEXT', 'PK id INT|FK acct_id INT'])
+			w.set_quadrant_chart_points('pro_quadrant', [90.0, 74.0, 60.0, 64.0], [
+				92.0,
+				64.0,
+				36.0,
+				84.0,
+			])
+			w.set_mind_map_root('pro_mind_map', 'SimpleGUI v2.5', ['AppKit', 'Metal 3', 'Studio',
+				'BI'])
+			w.set_er_diagram_tables('pro_er_schema', ['accounts', 'sessions'], [
+				'PK id INT|email TEXT',
+				'PK id INT|FK acct_id INT',
+			])
 			w.set_query_builder_rules('pro_sql_builder', 'OR', [
 				simplegui.QueryRule{'env', '=', 'prod'},
 				simplegui.QueryRule{'fps', '>=', '120'},
@@ -1366,7 +1381,8 @@ fn main() {
 			assert w.get_carousel_index('pro_carousel') == 1
 			w.set_rich_text_content('pro_richtext', '# Interactive Verification Passed\nAll 24 live AppKit controls mutated & verified.')
 			assert w.get_rich_text_content('pro_richtext').contains('Interactive Verification Passed')
-			w.set_multi_select_items('pro_multiselect', ['macOS Sequoia', 'Metal 3', 'WebKit', 'MapKit'])
+			w.set_multi_select_items('pro_multiselect', ['macOS Sequoia', 'Metal 3', 'WebKit',
+				'MapKit'])
 			assert w.get_multi_select_items('pro_multiselect').len == 4
 			w.set_file_upload_progress('pro_uploads', 2, 100.0)
 			assert w.get_file_upload_count('pro_uploads') == 3
