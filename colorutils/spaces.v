@@ -1,6 +1,7 @@
 module colorutils
 
 import math
+import strconv
 
 // ============================================================================
 // 5. Additional color spaces: HSV, CMYK, CIE XYZ/Lab, OKLab/OKLCH
@@ -261,33 +262,55 @@ pub fn ensure_contrast(fg RGB, bg RGB, min_ratio f64) RGB {
 pub fn parse_color(input string) !RGB {
 	s := input.trim_space().to_lower()
 	if s.starts_with('rgb(') || s.starts_with('rgba(') {
-		inner := s.all_after('(').all_before(')')
+		if !s.ends_with(')') {
+			return error('invalid rgb() color "${input}"')
+		}
+		inner := s.all_after('(')[..s.all_after('(').len - 1]
 		p := inner.replace('/', ',').split(',').map(it.trim_space()).filter(it != '')
 		if p.len < 3 {
 			return error('invalid rgb() color "${input}"')
 		}
 		mut ch := []u8{}
 		for i in 0 .. 3 {
-			ch << if p[i].ends_with('%') {
-				to_u8(p[i].trim_right('%').f64() / 100.0)
+			if p[i].ends_with('%') {
+				val := strconv.atof64(p[i].trim_right('%').trim_space()) or {
+					return error('invalid rgb() channel "${p[i]}"')
+				}
+				ch << to_u8(val / 100.0)
 			} else {
-				u8(math.min(255.0, math.max(0.0, p[i].f64())))
+				val := strconv.atof64(p[i]) or { return error('invalid rgb() channel "${p[i]}"') }
+				ch << u8(math.round(math.min(255.0, math.max(0.0, val))))
 			}
 		}
 		return RGB{ch[0], ch[1], ch[2]}
 	}
 	if s.starts_with('hsl(') || s.starts_with('hsla(') {
-		p :=
-			s.all_after('(').all_before(')').replace('/', ',').split(',').map(it.trim_space()).filter(it != '')
+		if !s.ends_with(')') {
+			return error('invalid hsl() color "${input}"')
+		}
+		inner := s.all_after('(')[..s.all_after('(').len - 1]
+		p := inner.replace('/', ',').split(',').map(it.trim_space()).filter(it != '')
 		if p.len < 3 {
 			return error('invalid hsl() color "${input}"')
 		}
-		return hsl_to_rgb(HSL{p[0].trim_string_right('deg').f64(), p[1].trim_right('%').f64() / 100.0, p[2].trim_right('%').f64() / 100.0})
+		hue := strconv.atof64(p[0].trim_string_right('deg').trim_space()) or {
+			return error('invalid hsl() hue "${p[0]}"')
+		}
+		sat := strconv.atof64(p[1].trim_right('%').trim_space()) or {
+			return error('invalid hsl() saturation "${p[1]}"')
+		}
+		light := strconv.atof64(p[2].trim_right('%').trim_space()) or {
+			return error('invalid hsl() lightness "${p[2]}"')
+		}
+		return hsl_to_rgb(HSL{hue, sat / 100.0, light / 100.0})
 	}
 	if v := css_names[s] {
 		return hex_to_rgb(v)
 	}
 	mut h := s.trim_left('#')
+	if !h.bytes().all(it.is_hex_digit()) {
+		return error('invalid hex color "${input}"')
+	}
 	if h.len == 8 {
 		h = h[..6]
 	} else if h.len == 4 {

@@ -63,30 +63,10 @@ pub fn (t TomlDoc) get_f64(key string, default_val f64) f64 {
 
 // get_strings retrieves an array of strings at key path.
 pub fn (t TomlDoc) get_strings(key string) []string {
-	mut res := []string{}
-	mut i := 0
-	for {
-		item_key := '${key}[${i}]'
-		if !t.has(item_key) {
-			break
-		}
-		res << t.doc.value(item_key).string()
-		i++
-	}
-	return res
+	return t.get_array(key).map(it.string())
 }
 
 // get_ints retrieves an array of integers at key path.
 pub fn (t TomlDoc) get_ints(key string) []int {
-	mut res := []int{}
-	mut i := 0
-	for {
-		item_key := '${key}[${i}]'
-		if !t.has(item_key) {
-			break
-		}
-		res << t.doc.value(item_key).int()
-		i++
-	}
-	return res
+	return t.get_array(key).map(it.int())
 }

@@ -42,8 +42,14 @@ pub fn validate_port(s string) bool {
 pub fn validate_ipv6(ip string) bool {
 	mut s := ip.trim_space()
 	if pct := s.index('%') {
-		if pct == s.len - 1 {
+		zone := s[pct + 1..]
+		if zone.len == 0 {
 			return false
+		}
+		for zc in zone {
+			if !zc.is_alnum() && zc != `-` && zc != `_` && zc != `.` {
+				return false
+			}
 		}
 		s = s[..pct]
 	}
@@ -160,7 +166,7 @@ pub fn validate_credit_card(s string) bool {
 // "discover", "jcb", "diners", "unionpay") or returns "unknown".
 pub fn card_brand(s string) string {
 	d := s.replace(' ', '').replace('-', '')
-	if d.len < 2 {
+	if d.len < 2 || !d.bytes().all(it.is_digit()) {
 		return 'unknown'
 	}
 	p2 := d[..2].int()
@@ -363,12 +369,15 @@ const common_passwords = ['password', '123456', '12345678', 'qwerty', 'abc123', 
 pub fn password_strength(pw string) PasswordReport {
 	mut suggestions := []string{}
 	mut lower, mut upper, mut digit, mut symbol := false, false, false, false
-	for c in pw {
-		if c >= `a` && c <= `z` {
+	runes := pw.runes()
+	mut distinct := map[rune]bool{}
+	for r in runes {
+		distinct[r] = true
+		if r >= `a` && r <= `z` {
 			lower = true
-		} else if c >= `A` && c <= `Z` {
+		} else if r >= `A` && r <= `Z` {
 			upper = true
-		} else if c.is_digit() {
+		} else if r >= `0` && r <= `9` {
 			digit = true
 		} else {
 			symbol = true
@@ -388,11 +397,7 @@ pub fn password_strength(pw string) PasswordReport {
 		pool += 33
 	}
 	// Penalise repeated characters by counting distinct runes towards length.
-	mut distinct := map[rune]bool{}
-	for r in pw.runes() {
-		distinct[r] = true
-	}
-	eff_len := if distinct.len * 2 < pw.runes().len { distinct.len * 2 } else { pw.runes().len }
+	eff_len := if distinct.len * 2 < runes.len { distinct.len * 2 } else { runes.len }
 	entropy := if pool > 0 { f64(eff_len) * math.log2(f64(pool)) } else { 0.0 }
 	mut score := if entropy < 28 {
 		0
@@ -409,7 +414,7 @@ pub fn password_strength(pw string) PasswordReport {
 		score = 0
 		suggestions << 'this is one of the most common passwords'
 	}
-	if pw.len < 12 {
+	if runes.len < 12 {
 		suggestions << 'use at least 12 characters'
 	}
 	if !(lower && upper) {
@@ -421,7 +426,7 @@ pub fn password_strength(pw string) PasswordReport {
 	if !symbol {
 		suggestions << 'add symbols'
 	}
-	if eff_len < pw.runes().len {
+	if eff_len < runes.len {
 		suggestions << 'avoid repeated characters'
 	}
 	return PasswordReport{

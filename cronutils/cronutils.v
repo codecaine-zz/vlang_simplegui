@@ -151,6 +151,31 @@ pub fn parse_cron(expr string) !CronSchedule {
 	mon_field := parse_field(parts[3], 1, 12)!
 	dow_field := parse_field(parts[4], 0, 7)!
 
+	dom_restricted := !is_unrestricted(parts[2])
+	dow_restricted := !is_unrestricted(parts[4])
+
+	if dom_restricted && !dow_restricted {
+		max_days := [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+		mut has_valid_combo := false
+		for m in 1 .. 13 {
+			if !mon_field.matches(m) {
+				continue
+			}
+			for d in 1 .. max_days[m] + 1 {
+				if dom_field.matches(d) {
+					has_valid_combo = true
+					break
+				}
+			}
+			if has_valid_combo {
+				break
+			}
+		}
+		if !has_valid_combo {
+			return error('cron expression specifies impossible day-of-month/month combination: "${expr}"')
+		}
+	}
+
 	return CronSchedule{
 		expression:     expr
 		minute:         min_field
@@ -158,8 +183,8 @@ pub fn parse_cron(expr string) !CronSchedule {
 		day:            dom_field
 		month:          mon_field
 		weekday:        dow_field
-		dom_restricted: !is_unrestricted(parts[2])
-		dow_restricted: !is_unrestricted(parts[4])
+		dom_restricted: dom_restricted
+		dow_restricted: dow_restricted
 	}
 }
 

@@ -33,7 +33,7 @@ fn get_rip_bin() string {
 }
 
 fn query_graveyard_path(rip_bin string) string {
-	res := simplegui.exec_safe(rip_bin, ['graveyard'])
+	res := simplegui.exec_safe(rip_bin, ['--graveyard'])
 	if res.exit_code == 0 {
 		trimmed := res.output.trim_space()
 		if trimmed.len > 0 && os.is_dir(trimmed) {
@@ -165,7 +165,6 @@ fn main() {
 
 	mut win := simplegui.new_simple_window('Rip Studio Pro -- AAA Safe Deletion & Graveyard Workbench',
 		1140, 940)
-	win.set_fullscreen(true)
 	win.restore_saved_theme()
 	win.set_spacing(10)
 	win.set_padding(16)
@@ -756,7 +755,7 @@ fn main() {
 
 		go fn [mut w, rip_bin, current_graveyard, refresh_all_views] () {
 			t0 := time.ticks()
-			res := simplegui.exec_safe(rip_bin, ['-d'])
+			res := simplegui.exec_safe(rip_bin, ['-d', '-f'])
 			elapsed_ms := time.ticks() - t0
 
 			w.run_on_main_thread(fn [res, elapsed_ms, rip_bin, current_graveyard, refresh_all_views] (mut win_main simplegui.SimpleWindow) {
@@ -792,7 +791,7 @@ fn main() {
 		}
 
 		go fn [mut w, rip_bin, current_graveyard, refresh_all_views] () {
-			res := simplegui.exec_safe(rip_bin, ['-d'])
+			res := simplegui.exec_safe(rip_bin, ['-d', '-f'])
 			w.run_on_main_thread(fn [res, rip_bin, current_graveyard, refresh_all_views] (mut win_main simplegui.SimpleWindow) {
 				win_main.set('txt_activity_log', ' Graveyard purged:\n' + res.output)
 				win_main.toast('Graveyard purged!')

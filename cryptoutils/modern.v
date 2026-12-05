@@ -116,6 +116,9 @@ pub fn decode_totp_secret(secret string) ![]u8 {
 
 // totp_at computes the RFC 6238 TOTP (SHA1, 30 s step) for a Base32 secret at the given unix time.
 pub fn totp_at(secret_b32 string, unix_seconds i64, digits int) !string {
+	if unix_seconds < 0 {
+		return error('unix_seconds must be non-negative')
+	}
 	key := decode_totp_secret(secret_b32)!
 	return hotp(key, u64(unix_seconds / 30), digits)
 }
@@ -131,15 +134,22 @@ pub fn verify_totp(secret_b32 string, code string, window int) bool {
 	if code.len != 6 {
 		return false
 	}
-	w := if window < 0 { 0 } else { window }
+	w := if window < 0 {
+		0
+	} else if window > 10 {
+		10
+	} else {
+		window
+	}
 	now := time.utc().unix()
+	mut matched := false
 	for step in -w .. w + 1 {
 		expected := totp_at(secret_b32, now + i64(step) * 30, 6) or { return false }
 		if secure_compare(expected, code) {
-			return true
+			matched = true
 		}
 	}
-	return false
+	return matched
 }
 
 // generate_totp_secret returns a random 160-bit Base32 secret (RFC 4226 recommended length).
@@ -226,7 +236,12 @@ pub fn sha256_file(path string) !string {
 	mut d := vsha256.new()
 	mut buf := []u8{len: 64 * 1024}
 	for {
-		n := f.read(mut buf) or { break }
+		n := f.read(mut buf) or {
+			if err is os.Eof {
+				break
+			}
+			return err
+		}
 		if n <= 0 {
 			break
 		}

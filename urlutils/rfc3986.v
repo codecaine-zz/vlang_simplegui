@@ -25,7 +25,7 @@ pub fn (u URL) effective_port() int {
 
 // origin returns the web origin `scheme://host[:port]` (default ports omitted).
 pub fn (u URL) origin() string {
-	host := u.host.to_lower()
+	host := format_host(u.host.to_lower())
 	if u.port > 0 && u.port != default_port(u.scheme) {
 		return '${u.scheme}://${host}:${u.port}'
 	}
@@ -134,13 +134,14 @@ pub fn normalize_url(raw string) !string {
 		u.port = 0
 	}
 	u.path = remove_dot_segments(if u.path == '' { '/' } else { u.path })
+	frag := if u.fragment.len > 0 { '#${u.fragment}' } else { '' }
+	u.fragment = ''
 	mut base := u.str()
 	// Re-emit query in sorted order.
 	if i := base.index('?') {
-		frag := if u.fragment.len > 0 { '#${u.fragment}' } else { '' }
-		base = base[..i] + '?' + encode_query(u.query) + frag
+		base = base[..i] + '?' + encode_query(u.query)
 	}
-	return base
+	return base + frag
 }
 
 // with_query returns a copy of the URL with the given parameters merged in.

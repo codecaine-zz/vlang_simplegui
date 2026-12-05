@@ -349,9 +349,8 @@ pub fn (b InsertBuilder) values(vals ...string) InsertBuilder {
 pub fn (b InsertBuilder) row(row_map map[string]string) InsertBuilder {
 	mut cols := b.columns.clone()
 	if cols.len == 0 {
-		for k, _ in row_map {
-			cols << k
-		}
+		cols = row_map.keys()
+		cols.sort()
 	}
 	mut new_row := []string{cap: cols.len}
 	for col in cols {
@@ -442,9 +441,11 @@ pub fn (b UpdateBuilder) set(column string, val string) UpdateBuilder {
 pub fn (b UpdateBuilder) set_map(values map[string]string) UpdateBuilder {
 	mut sets := b.sets.clone()
 	mut sp := b.set_params.clone()
-	for k, v in values {
+	mut keys := values.keys()
+	keys.sort()
+	for k in keys {
 		sets << '${k} = ?'
-		sp << v
+		sp << values[k]
 	}
 	mut all_p := sp.clone()
 	all_p << b.where_params

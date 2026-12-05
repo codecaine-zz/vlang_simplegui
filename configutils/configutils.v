@@ -127,8 +127,25 @@ pub fn (mut s ConfigStore) load_env(prefix string) {
 			key_body := k[prefix.len..].to_lower()
 			s.values[key_body] = v
 			s.sources[key_body] = 'env'
+			if key_body.contains('_') {
+				short_key := key_body.all_after_last('_')
+				if short_key.len > 0 && short_key !in s.values {
+					s.values[short_key] = v
+					s.sources[short_key] = 'env'
+				}
+			}
 		}
 	}
+}
+
+fn is_flag_like(arg string) bool {
+	if !arg.starts_with('-') || arg.len <= 1 {
+		return false
+	}
+	if arg[1].is_digit() || (arg.len > 2 && arg[1] == `.` && arg[2].is_digit()) {
+		return false
+	}
+	return true
 }
 
 // load_args parses command line arguments and flags (e.g., --port=8080, --host 0.0.0.0, --debug)
@@ -142,7 +159,7 @@ pub fn (mut s ConfigStore) load_args(args []string) {
 				parts := body.split_nth('=', 2)
 				s.values[parts[0]] = parts[1]
 				s.sources[parts[0]] = 'cli'
-			} else if i + 1 < args.len && !args[i + 1].starts_with('-') {
+			} else if i + 1 < args.len && !is_flag_like(args[i + 1]) {
 				s.values[body] = args[i + 1]
 				s.sources[body] = 'cli'
 				i++
@@ -150,13 +167,13 @@ pub fn (mut s ConfigStore) load_args(args []string) {
 				s.values[body] = 'true'
 				s.sources[body] = 'cli'
 			}
-		} else if arg.starts_with('-') && arg.len > 1 && !arg.starts_with('--') {
+		} else if is_flag_like(arg) && !arg.starts_with('--') {
 			body := arg[1..]
 			if body.contains('=') {
 				parts := body.split_nth('=', 2)
 				s.values[parts[0]] = parts[1]
 				s.sources[parts[0]] = 'cli'
-			} else if i + 1 < args.len && !args[i + 1].starts_with('-') {
+			} else if i + 1 < args.len && !is_flag_like(args[i + 1]) {
 				s.values[body] = args[i + 1]
 				s.sources[body] = 'cli'
 				i++

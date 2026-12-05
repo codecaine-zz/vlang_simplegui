@@ -172,6 +172,7 @@ mut:
 	tasks       chan &TaskItem
 	workers     int
 	wg          &sync.WaitGroup = unsafe { nil }
+	mu          &sync.Mutex     = sync.new_mutex()
 	is_closed   bool
 	worker_done &sync.WaitGroup = unsafe { nil }
 }
@@ -186,6 +187,7 @@ pub fn new_worker_pool(worker_count int, queue_size int) !&WorkerPool {
 		tasks:       chan &TaskItem{cap: q_size}
 		workers:     worker_count
 		wg:          sync.new_waitgroup()
+		mu:          sync.new_mutex()
 		is_closed:   false
 		worker_done: sync.new_waitgroup()
 	}
@@ -201,7 +203,9 @@ pub fn new_worker_pool(worker_count int, queue_size int) !&WorkerPool {
 fn worker_loop(pool &WorkerPool) {
 	for {
 		item := <-pool.tasks or { break }
-		item.f()
+		if !isnil(item.f) {
+			item.f()
+		}
 		unsafe {
 			pool.wg.done()
 		}
@@ -213,10 +217,16 @@ fn worker_loop(pool &WorkerPool) {
 
 // submit queues a new task into the worker pool.
 pub fn (mut pool WorkerPool) submit(task TaskFn) ! {
+	if isnil(task) {
+		return error('Task function cannot be nil')
+	}
+	pool.mu.@lock()
 	if pool.is_closed {
+		pool.mu.unlock()
 		return error('Worker pool is closed')
 	}
 	pool.wg.add(1)
+	pool.mu.unlock()
 	// The pool may be stopped concurrently between the check above and the push;
 	// a push into a closed channel fails, so undo the counter instead of panicking.
 	pool.tasks <- &TaskItem{
@@ -234,10 +244,13 @@ pub fn (mut pool WorkerPool) wait_all() {
 
 // stop closes the job queue and waits for all active worker threads to finish.
 pub fn (mut pool WorkerPool) stop() {
+	pool.mu.@lock()
 	if pool.is_closed {
+		pool.mu.unlock()
 		return
 	}
 	pool.is_closed = true
 	pool.tasks.close()
+	pool.mu.unlock()
 	pool.worker_done.wait()
 }

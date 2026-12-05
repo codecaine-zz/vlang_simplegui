@@ -46,7 +46,7 @@ pub fn (mut f Faker) int_between(min int, max int) int {
 	if max <= min {
 		return min
 	}
-	return min + int(f.rng.u64n(u64(i64(max) - i64(min) + 1)) or { 0 })
+	return int(i64(min) + i64(f.rng.u64n(u64(i64(max) - i64(min) + 1)) or { 0 }))
 }
 
 // f64_between returns a float in [min, max).

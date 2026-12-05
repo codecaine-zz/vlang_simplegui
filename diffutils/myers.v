@@ -40,7 +40,7 @@ fn myers(a []string, b []string) []DiffOp {
 	mut v := []int{len: 2 * max + 3}
 	mut trace := [][]int{}
 	outer: for d in 0 .. max + 1 {
-		trace << v.clone()
+		trace << v[off - d - 1..off + d + 2].clone()
 		for k := -d; k <= d; k += 2 {
 			mut x := if k == -d || (k != d && v[off + k - 1] < v[off + k + 1]) {
 				v[off + k + 1]
@@ -63,13 +63,14 @@ fn myers(a []string, b []string) []DiffOp {
 	mut y := m
 	for d := trace.len - 1; d >= 0; d-- {
 		vv := trace[d]
+		sub_off := d + 1
 		k := x - y
-		prev_k := if k == -d || (k != d && vv[off + k - 1] < vv[off + k + 1]) {
+		prev_k := if k == -d || (k != d && vv[sub_off + k - 1] < vv[sub_off + k + 1]) {
 			k + 1
 		} else {
 			k - 1
 		}
-		prev_x := if d == 0 { 0 } else { vv[off + prev_k] }
+		prev_x := if d == 0 { 0 } else { vv[sub_off + prev_k] }
 		prev_y := if d == 0 { 0 } else { prev_x - prev_k }
 		for x > prev_x && y > prev_y {
 			ops << DiffOp{.equal, a[x - 1]}
@@ -255,7 +256,10 @@ pub fn unified_diff_hunks(old_text string, new_text string, old_name string, new
 
 fn parse_range(s string) !(int, int) {
 	if s.contains(',') {
-		a, b := s.split_once(',') or { s, '1' }
+		a, b := s.split_once(',') or { return error('bad hunk range "${s}"') }
+		if a == '' || b == '' || !a.bytes().all(it.is_digit()) || !b.bytes().all(it.is_digit()) {
+			return error('bad hunk range "${s}"')
+		}
 		return a.int(), b.int()
 	}
 	if s == '' || !s.bytes().all(it.is_digit()) {

@@ -218,7 +218,7 @@ pub fn blend(c1 RGB, c2 RGB, factor f64) RGB {
 
 // grayscale converts an RGB color to perceptually weighted grayscale.
 pub fn grayscale(c RGB) RGB {
-	gray := u8(0.299 * f64(c.r) + 0.587 * f64(c.g) + 0.114 * f64(c.b))
+	gray := u8(math.round(0.299 * f64(c.r) + 0.587 * f64(c.g) + 0.114 * f64(c.b)))
 	return RGB{
 		r: gray
 		g: gray

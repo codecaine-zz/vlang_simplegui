@@ -4,9 +4,9 @@
 
 typedef struct main__WindowParams {
   const char *title;
+  void *win_ptr;
   int64_t width;
   int64_t height;
-  void *win_ptr;
   int64_t padding;
   int64_t spacing;
   int64_t always_on_top;
@@ -46,6 +46,7 @@ void window_set_control_height_by_name(main__WindowInfo *info, const char *name,
 void window_set_control_font_size_by_name(main__WindowInfo *info, const char *name, int size);
 void window_set_control_font_bold_by_name(main__WindowInfo *info, const char *name, int bold);
 void window_set_control_font_name_by_name(main__WindowInfo *info, const char *name, const char *font_name);
+void window_set_control_icon_by_name(main__WindowInfo *info, const char *name, const char *symbol_name);
 int window_show_choice_dialog(main__WindowInfo *info, const char *title, const char *message, const char **choices, int choices_count);
 void window_add_context_menu_item(main__WindowInfo *info, const char *control_name, const char *item_title, const char *handler_name);
 void window_set_padding(main__WindowInfo *info, int padding);
@@ -1174,6 +1175,124 @@ void window_set_sankey_chart_data(main__WindowInfo *info, const char *name, cons
 void *window_add_color_wheel_control(main__WindowInfo *info, const char *name, const char *selected_hex, const char *harmony_mode, int size);
 void window_set_color_wheel_hex(main__WindowInfo *info, const char *name, const char *selected_hex);
 const char *window_get_color_wheel_hex(main__WindowInfo *info, const char *name);
+
+// 46. Before / After Image & Render Pass Split Comparison Slider
+void *window_add_image_compare_slider_control(main__WindowInfo *info, const char *name, const char *left_label, const char *right_label, double split_pct, int height);
+void window_set_image_compare_split(main__WindowInfo *info, const char *name, double split_pct);
+double window_get_image_compare_split(main__WindowInfo *info, const char *name);
+
+// 47. Native CoreImage / Matrix QR Code & Barcode Generator
+void *window_add_qr_code_control(main__WindowInfo *info, const char *name, const char *payload, const char *caption, int size);
+void window_set_qr_code_payload(main__WindowInfo *info, const char *name, const char *payload, const char *caption);
+const char *window_get_qr_code_payload(main__WindowInfo *info, const char *name);
+
+// 48. Rich Text WYSIWYG Formatting Editor
+void *window_add_rich_text_editor_control(main__WindowInfo *info, const char *name, const char *title, const char *initial_text, int height);
+void window_set_rich_text_content(main__WindowInfo *info, const char *name, const char *text);
+const char *window_get_rich_text_content(main__WindowInfo *info, const char *name);
+
+// 49. Multi-Select Dropdown & Removable Pill Tag Selector
+void *window_add_multi_select_control(main__WindowInfo *info, const char *name, const char *placeholder, const char **options, int opt_count, const char **selected_items, int sel_count);
+void window_set_multi_select_items(main__WindowInfo *info, const char *name, const char **selected_items, int sel_count);
+const char *window_get_multi_select_items(main__WindowInfo *info, const char *name);
+
+// 50. File Upload & Transfer Queue Manager
+void *window_add_file_upload_list_control(main__WindowInfo *info, const char *name, const char *title, const char **filenames, const int *progresses, int count, int height);
+void window_set_file_upload_progress(main__WindowInfo *info, const char *name, int file_index, int progress_pct);
+int window_get_file_upload_count(main__WindowInfo *info, const char *name);
+
+// 51. 3D Coverflow & Multi-Card Hero Carousel
+void *window_add_carousel_control(main__WindowInfo *info, const char *name, const char **titles, const char **subtitles, const char **badges, int count, int active_index, int height);
+void window_set_carousel_index(main__WindowInfo *info, const char *name, int active_index);
+int window_get_carousel_index(main__WindowInfo *info, const char *name);
+
+// 52. Squarified Hierarchical Treemap Chart
+void *window_add_treemap_chart_control(main__WindowInfo *info, const char *name, const char *title, const char **labels, const double *values, const char **hex_colors, int count, int height);
+void window_set_treemap_chart_data(main__WindowInfo *info, const char *name, const char **labels, const double *values, int count);
+int window_get_treemap_selected(main__WindowInfo *info, const char *name);
+
+// 53. Statistical Box-and-Whisker & Percentile Distribution Chart
+void *window_add_box_plot_chart_control(main__WindowInfo *info, const char *name, const char *title, const char **categories, const double *mins, const double *q1s, const double *medians, const double *q3s, const double *maxs, int count, int height);
+void window_set_box_plot_medians(main__WindowInfo *info, const char *name, const double *medians, int count);
+
+// 54. 2x2 Strategic Quadrant & Bubble Matrix Chart
+void *window_add_quadrant_chart_control(main__WindowInfo *info, const char *name, const char *title, const char *x_label, const char *y_label, const char **labels, const double *x_vals, const double *y_vals, int count, int size);
+void window_set_quadrant_chart_points(main__WindowInfo *info, const char *name, const double *x_vals, const double *y_vals, int count);
+
+// 55. Interactive CPU & Memory Stack Profiler Flame Graph
+void *window_add_flame_graph_control(main__WindowInfo *info, const char *name, const char *title, const char **frames, const double *widths_pct, const int *depths, int count, int height);
+void window_set_flame_graph_selected(main__WindowInfo *info, const char *name, int index);
+int window_get_flame_graph_selected(main__WindowInfo *info, const char *name);
+
+// 56. Multi-Track Video NLE & Keyframe Animation Timeline
+void *window_add_video_timeline_control(main__WindowInfo *info, const char *name, const char *title, double duration_sec, double playhead_sec, const char **tracks, int track_count, int height);
+void window_set_video_timeline_playhead(main__WindowInfo *info, const char *name, double playhead_sec);
+double window_get_video_timeline_playhead(main__WindowInfo *info, const char *name);
+
+// 57. Interactive Cubic Bézier Easing & RGB Grading Curve Editor
+void *window_add_curve_editor_control(main__WindowInfo *info, const char *name, const char *title, double p1x, double p1y, double p2x, double p2y, int size);
+void window_set_curve_editor_points(main__WindowInfo *info, const char *name, double p1x, double p1y, double p2x, double p2y);
+const char *window_get_curve_editor_css(main__WindowInfo *info, const char *name);
+
+// 58. Pro Audio DAW Multi-Channel Mixing Console & Motorized Faders
+void *window_add_mixer_channel_strip_control(main__WindowInfo *info, const char *name, const char *title, const char **channels, const double *levels, int count, int height);
+void window_set_mixer_channel_levels(main__WindowInfo *info, const char *name, const double *levels, int count);
+double window_get_mixer_channel_level(main__WindowInfo *info, const char *name, int channel_idx);
+
+// 59. Real-Time Scrolling FFT Waterfall Spectrogram & RTA Analyzer
+void *window_add_spectrogram_control(main__WindowInfo *info, const char *name, const char *title, const char *palette, double peak_freq_hz, int height);
+void window_set_spectrogram_params(main__WindowInfo *info, const char *name, const char *palette, double peak_freq_hz);
+double window_get_spectrogram_peak_freq(main__WindowInfo *info, const char *name);
+
+// 60. Aerospace 3D Artificial Horizon, Pitch/Roll Gyroscope & Avionics HUD
+void *window_add_attitude_indicator_control(main__WindowInfo *info, const char *name, const char *title, double pitch_deg, double roll_deg, double yaw_deg, int size);
+void window_set_attitude_telemetry(main__WindowInfo *info, const char *name, double pitch_deg, double roll_deg, double yaw_deg);
+double window_get_attitude_pitch(main__WindowInfo *info, const char *name);
+double window_get_attitude_roll(main__WindowInfo *info, const char *name);
+
+// 61. Weekly Time-Slot Calendar & Appointment Schedule Grid
+void *window_add_schedule_planner_control(main__WindowInfo *info, const char *name, const char *title, const char **days, int day_count, const char **events, int event_count, int height);
+void window_set_schedule_events(main__WindowInfo *info, const char *name, const char **events, int event_count);
+int window_get_schedule_selected_slot(main__WindowInfo *info, const char *name);
+
+// 62. Interactive Hierarchical Mind Map & Org Chart Canvas
+void *window_add_mind_map_control(main__WindowInfo *info, const char *name, const char *root_title, const char **branches, int count, int height);
+void window_set_mind_map_root(main__WindowInfo *info, const char *name, const char *root_title, const char **branches, int count);
+int window_get_mind_map_selected(main__WindowInfo *info, const char *name);
+
+// 63. Database Entity-Relationship (ER) Schema Diagram Designer
+void *window_add_er_diagram_control(main__WindowInfo *info, const char *name, const char *title, const char **tables, const char **fields_spec, int count, int height);
+void window_set_er_diagram_tables(main__WindowInfo *info, const char *name, const char **tables, const char **fields_spec, int count);
+int window_get_er_diagram_selected(main__WindowInfo *info, const char *name);
+
+// 64. Visual Boolean Filter & SQL Rule Query Builder
+void *window_add_query_builder_control(main__WindowInfo *info, const char *name, const char *title, const char *logic_op, const char **rules, int count, int height);
+void window_set_query_builder_rules(main__WindowInfo *info, const char *name, const char *logic_op, const char **rules, int count);
+const char *window_get_query_builder_sql(main__WindowInfo *info, const char *name);
+
+// 65. Global Vector World Map, CDN Latency & Cyber Packet Arc Telemetry
+void *window_add_world_map_traffic_control(main__WindowInfo *info, const char *name, const char *title, const char *active_region, int rps_count, double avg_latency_ms, int height);
+void window_set_world_map_telemetry(main__WindowInfo *info, const char *name, const char *active_region, int rps_count, double avg_latency_ms);
+const char *window_get_world_map_region(main__WindowInfo *info, const char *name);
+
+// 66. Dual-Stick Robotics Teleop & Gamepad Telemetry Controller
+void *window_add_gamepad_controller_control(main__WindowInfo *info, const char *name, const char *title, double lx, double ly, double rx, double ry, int buttons_mask, int height);
+void window_set_gamepad_state(main__WindowInfo *info, const char *name, double lx, double ly, double rx, double ry, int buttons_mask);
+int window_get_gamepad_buttons(main__WindowInfo *info, const char *name);
+
+// 67. Silicon Die Core Utilization & Thermal Topology Map
+void *window_add_cpu_core_map_control(main__WindowInfo *info, const char *name, const char *title, int core_count, int avg_load_pct, double temp_c, int height);
+void window_set_cpu_core_map_telemetry(main__WindowInfo *info, const char *name, int avg_load_pct, double temp_c);
+int window_get_cpu_core_map_load(main__WindowInfo *info, const char *name);
+
+// 68. Interactive 8-Sector Pie / Radial Command Menu
+void *window_add_radial_menu_control(main__WindowInfo *info, const char *name, const char *title, const char **items, int count, int selected_index, int size);
+void window_set_radial_menu_selected(main__WindowInfo *info, const char *name, int selected_index);
+int window_get_radial_menu_selected(main__WindowInfo *info, const char *name);
+
+// 69. Cross-Tabulation Pivot Table & Aggregation Matrix
+void *window_add_pivot_table_control(main__WindowInfo *info, const char *name, const char *title, const char **row_labels, int row_count, const char **col_labels, int col_count, const double *values_flat, int height);
+void window_set_pivot_table_values(main__WindowInfo *info, const char *name, const double *values_flat, int total_count);
 
 #endif
 

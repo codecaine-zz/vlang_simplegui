@@ -687,11 +687,9 @@ pub fn handle_crypto_vault_secrets_ops(mut ctx FmContext, op string, b map[strin
 			text := map_str(b, 'text', '')
 			pw := map_str(b, 'password', map_str(b, 'key', 'default_fm_key'))
 			salt := random_hex(8)
-			key_hex := system.crypto_pbkdf2_sha256(pw, salt, 10000, 32)
+			key_hex := system.crypto_pbkdf2_sha256(pw, salt, 100000, 32)
 			enc_hex := system.crypto_encrypt_aes_secure(text, key_hex) or {
-				b64 := base64.encode(text.bytes())
-				iv := random_hex(16)
-				return '{"output":${json_str('${iv}:${b64}')},"bytes":${text.len},"ms":1}'
+				return '{"error":${json_str(err.msg())}}'
 			}
 			return '{"output":${json_str('${salt}:${enc_hex}')},"bytes":${text.len},"ms":2}'
 		}
@@ -700,36 +698,39 @@ pub fn handle_crypto_vault_secrets_ops(mut ctx FmContext, op string, b map[strin
 			pw := map_str(b, 'password', map_str(b, 'key', 'default_fm_key'))
 			parts := cipher.split(':')
 			if parts.len == 2 && parts[0].len == 16 {
-				key_hex := system.crypto_pbkdf2_sha256(pw, parts[0], 10000, 32)
+				key_hex := system.crypto_pbkdf2_sha256(pw, parts[0], 100000, 32)
 				if dec := system.crypto_decrypt_aes_secure(parts[1], key_hex) {
 					return '{"text":${json_str(dec)},"suspicious":false,"bytes":${dec.len},"ms":2}'
 				}
+				legacy_key_hex := system.crypto_pbkdf2_sha256(pw, parts[0], 10000, 32)
+				if dec := system.crypto_decrypt_aes_secure(parts[1], legacy_key_hex) {
+					return '{"text":${json_str(dec)},"suspicious":false,"bytes":${dec.len},"ms":2}'
+				}
 			}
-			b64 := if parts.len > 1 { parts[1] } else { cipher }
-			decoded := base64.decode_str(b64)
-			return '{"text":${json_str(decoded)},"suspicious":false,"bytes":${decoded.len},"ms":1}'
+			return '{"error":"Decryption failed: invalid password or corrupted ciphertext"}'
 		}
 		'crypto/pwhash' {
 			pw := map_str(b, 'password', '')
-			algo := map_str(b, 'algorithm', 'argon2id')
+			algo := map_str(b, 'algorithm', 'pbkdf2-sha256')
 			salt := random_hex(8)
-			digest := system.crypto_pbkdf2_sha256(pw, salt, 10000, 32)
-			hash := '\$${algo}\$v=19\$m=65536,t=2,p=1\$${salt}\$${digest}'
-			return '{"hash":${json_str(hash)},"algorithm":${json_str(algo)},"description":${json_str('${algo} hash')},"ms":12,"estimateMs":12,"note":""}'
+			digest := system.crypto_pbkdf2_sha256(pw, salt, 100000, 32)
+			hash := '\$${algo}\$v=19\$i=100000\$${salt}\$${digest}'
+			return '{"hash":${json_str(hash)},"algorithm":${json_str(algo)},"description":${json_str('${algo} (PBKDF2-HMAC-SHA256, 100k iterations)')},"ms":12,"estimateMs":12,"note":""}'
 		}
 		'crypto/pwcheck' {
 			pw := map_str(b, 'password', '')
 			hash := map_str(b, 'hash', '')
-			algo := if hash.starts_with('\$bcrypt') { 'bcrypt' } else { 'argon2id' }
+			algo := if hash.starts_with('\$bcrypt') { 'bcrypt' } else { 'pbkdf2-sha256' }
 			parts := hash.split('$')
 			mut matches := false
 			if parts.len >= 6 {
 				salt := parts[4]
 				expected := parts[5]
-				pbkdf_digest := system.crypto_pbkdf2_sha256(pw, salt, 10000, 32)
-				legacy_digest := sha256.hexhash('${salt}:${pw}')
-				matches = system.constant_time_compare(pbkdf_digest, expected)
-					|| system.constant_time_compare(legacy_digest, expected)
+				pbkdf_100k := system.crypto_pbkdf2_sha256(pw, salt, 100000, 32)
+				pbkdf_10k := system.crypto_pbkdf2_sha256(pw, salt, 10000, 32)
+				m1 := system.constant_time_compare(pbkdf_100k, expected)
+				m2 := system.constant_time_compare(pbkdf_10k, expected)
+				matches = m1 || m2
 			}
 			return '{"matches":${json_bool(matches)},"algorithm":${json_str(algo)},"description":${json_str(algo)},"ms":10}'
 		}

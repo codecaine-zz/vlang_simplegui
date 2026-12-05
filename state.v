@@ -46,9 +46,9 @@ pub mut:
 // WindowParams represents the C-interop parameter struct passed to native window creation.
 pub struct WindowParams {
 	title                        &char
+	win_ptr                      voidptr
 	width                        int
 	height                       int
-	win_ptr                      voidptr
 	padding                      int
 	spacing                      int
 	always_on_top                int
@@ -138,6 +138,7 @@ mut:
 	wizard_steps                 map[string]int
 	crud_bindings                map[string][]string
 	dispatching_events           map[string]bool
+	next_timer_id                u64
 pub mut:
 	ws_client       voidptr = unsafe { nil }
 	state_store     map[string]string
@@ -165,6 +166,7 @@ pub type Control = ControlEntry
 @[heap]
 pub struct ControlEntry {
 pub mut:
+	win              &SimpleWindow = unsafe { nil }
 	name             string
 	kind             string
 	label            string
@@ -192,6 +194,9 @@ pub fn (c &ControlEntry) set_width(w int) &ControlEntry {
 	unsafe {
 		mut mc := &ControlEntry(c)
 		mc.width = w
+		if mc.win != nil {
+			mc.win.set_control_width(mc.name, w)
+		}
 	}
 	return c
 }
@@ -201,8 +206,18 @@ pub fn (c &ControlEntry) set_height(h int) &ControlEntry {
 	unsafe {
 		mut mc := &ControlEntry(c)
 		mc.height = h
+		if mc.win != nil {
+			mc.win.set_control_height(mc.name, h)
+		}
 	}
 	return c
+}
+
+// set_control_size sets both the width and height of a control.
+pub fn (win &SimpleWindow) set_control_size(name string, w int, h int) &SimpleWindow {
+	win.set_control_width(name, w)
+	win.set_control_height(name, h)
+	return win
 }
 
 // set_size sets width and height of this control.
@@ -211,6 +226,10 @@ pub fn (c &ControlEntry) set_size(w int, h int) &ControlEntry {
 		mut mc := &ControlEntry(c)
 		mc.width = w
 		mc.height = h
+		if mc.win != nil {
+			mc.win.set_control_width(mc.name, w)
+			mc.win.set_control_height(mc.name, h)
+		}
 	}
 	return c
 }
@@ -230,6 +249,9 @@ pub fn (c &ControlEntry) set_visible(vis bool) &ControlEntry {
 	unsafe {
 		mut mc := &ControlEntry(c)
 		mc.visible = vis
+		if mc.win != nil {
+			mc.win.set_control_visible(mc.name, vis)
+		}
 	}
 	return c
 }
@@ -239,12 +261,21 @@ pub fn (c &ControlEntry) set_enabled(en bool) &ControlEntry {
 	unsafe {
 		mut mc := &ControlEntry(c)
 		mc.enabled = en
+		if mc.win != nil {
+			mc.win.set_control_enabled(mc.name, en)
+		}
 	}
 	return c
 }
 
 // set_tooltip sets control tooltip text.
 pub fn (c &ControlEntry) set_tooltip(tip string) &ControlEntry {
+	unsafe {
+		mut mc := &ControlEntry(c)
+		if mc.win != nil {
+			mc.win.set_tooltip(mc.name, tip)
+		}
+	}
 	return c
 }
 
@@ -253,6 +284,9 @@ pub fn (c &ControlEntry) set_font_size(size int) &ControlEntry {
 	unsafe {
 		mut mc := &ControlEntry(c)
 		mc.font_size = size
+		if mc.win != nil {
+			mc.win.set_control_font_size(mc.name, size)
+		}
 	}
 	return c
 }
@@ -262,6 +296,9 @@ pub fn (c &ControlEntry) set_font_color(color string) &ControlEntry {
 	unsafe {
 		mut mc := &ControlEntry(c)
 		mc.font_color = color
+		if mc.win != nil {
+			mc.win.set_control_font_color(mc.name, color)
+		}
 	}
 	return c
 }
@@ -271,6 +308,9 @@ pub fn (c &ControlEntry) set_bg_color(color string) &ControlEntry {
 	unsafe {
 		mut mc := &ControlEntry(c)
 		mc.background_color = color
+		if mc.win != nil {
+			mc.win.set_control_background_color(mc.name, color)
+		}
 	}
 	return c
 }

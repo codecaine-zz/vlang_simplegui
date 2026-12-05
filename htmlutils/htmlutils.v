@@ -23,7 +23,8 @@ pub mut:
 // parse parses an HTML string into a queryable HtmlDoc.
 pub fn parse(content string) HtmlDoc {
 	mut src := content
-	if !src.contains('<html') && !src.contains('<body') {
+	lower_src := ascii_lower(src)
+	if !lower_src.contains('<html') && !lower_src.contains('<body') {
 		src = '<html><body>${content}</body></html>'
 	}
 	dom := html.parse(src)
@@ -188,22 +189,19 @@ fn decode_entity(ent string) ?string {
 	return named_entities[ent] or { return none }
 }
 
-// strip_tags removes all HTML/XML tags from the input string.
+// strip_tags removes all HTML/XML tags from the input string, respecting quoted attributes.
 pub fn strip_tags(s string) string {
 	mut sb := strings.new_builder(s.len)
-	mut inside_tag := false
-	for ch in s {
-		if ch == `<` {
-			inside_tag = true
-			continue
+	mut i := 0
+	for i < s.len {
+		if s[i] == `<` {
+			if gt := find_tag_end(s, i) {
+				i = gt + 1
+				continue
+			}
 		}
-		if ch == `>` {
-			inside_tag = false
-			continue
-		}
-		if !inside_tag {
-			sb.write_u8(ch)
-		}
+		sb.write_u8(s[i])
+		i++
 	}
 	return sb.str()
 }

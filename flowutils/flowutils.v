@@ -114,7 +114,7 @@ mut:
 	recovery_timeout      time.Duration
 	state                 CircuitBreakerState
 	failure_count         int
-	last_failure_time     time.Time
+	last_failure_ns       u64
 	success_threshold     int
 	consecutive_successes int
 }
@@ -129,7 +129,7 @@ pub fn new_circuit_breaker(failure_threshold int, recovery_timeout time.Duration
 		recovery_timeout:      recovery_timeout
 		state:                 .closed
 		failure_count:         0
-		last_failure_time:     time.Time{}
+		last_failure_ns:       0
 		success_threshold:     2
 		consecutive_successes: 0
 	}
@@ -142,7 +142,9 @@ pub fn (mut cb CircuitBreaker) can_execute() bool {
 	}
 
 	if cb.state == .open {
-		if time.now().unix_nano() - cb.last_failure_time.unix_nano() >= cb.recovery_timeout.nanoseconds() {
+		now_ns := time.sys_mono_now()
+		if now_ns >= cb.last_failure_ns
+			&& i64(now_ns - cb.last_failure_ns) >= cb.recovery_timeout.nanoseconds() {
 			cb.state = .half_open
 			cb.consecutive_successes = 0
 			return true
@@ -170,7 +172,7 @@ pub fn (mut cb CircuitBreaker) record_success() {
 
 // record_failure updates breaker state after a failed execution, tripping to open if threshold reached.
 pub fn (mut cb CircuitBreaker) record_failure() {
-	cb.last_failure_time = time.now()
+	cb.last_failure_ns = time.sys_mono_now()
 	if cb.state == .half_open {
 		cb.state = .open
 		cb.consecutive_successes = 0
@@ -214,16 +216,24 @@ pub fn retry[T](attempts int, base_delay time.Duration, factor f64, max_delay ti
 		return error('Retry attempts must be at least 1, got ${attempts}')
 	}
 
-	mut current_delay := base_delay
+	mut current_delay := if base_delay < 0 { time.Duration(0) } else { base_delay }
+	safe_factor := if math.is_nan(factor) || factor < 1.0 { 1.0 } else { factor }
 	mut last_err := ''
 
 	for i in 0 .. attempts {
 		res := action() or {
 			last_err = err.msg()
 			if i + 1 < attempts {
-				time.sleep(current_delay)
+				if current_delay > 0 {
+					time.sleep(current_delay)
+				}
 				current_ns := i64(current_delay)
-				next_delay_ns := i64(f64(current_ns) * factor)
+				scaled := f64(current_ns) * safe_factor
+				next_delay_ns := if scaled >= 9e18 {
+					i64(9_000_000_000_000_000_000)
+				} else {
+					i64(scaled)
+				}
 				max_delay_ns := i64(max_delay)
 				current_delay = if max_delay_ns > 0 && next_delay_ns > max_delay_ns {
 					max_delay
@@ -246,24 +256,24 @@ pub fn retry[T](attempts int, base_delay time.Duration, factor f64, max_delay ti
 // Debouncer ensures an action cannot fire more frequently than a minimum interval.
 pub struct Debouncer {
 mut:
-	interval     time.Duration
-	last_trigger time.Time
+	interval        time.Duration
+	last_trigger_ns u64
 }
 
 // new_debouncer initializes a debouncer with the specified minimum interval between triggers.
 pub fn new_debouncer(interval time.Duration) Debouncer {
 	return Debouncer{
-		interval:     interval
-		last_trigger: time.Time{}
+		interval:        interval
+		last_trigger_ns: 0
 	}
 }
 
 // can_trigger returns true and records the timestamp if enough time has elapsed since the last trigger.
 pub fn (mut d Debouncer) can_trigger() bool {
-	now := time.now()
-	if d.last_trigger.unix_nano() == 0
-		|| now.unix_nano() - d.last_trigger.unix_nano() >= d.interval.nanoseconds() {
-		d.last_trigger = now
+	now_ns := time.sys_mono_now()
+	if d.last_trigger_ns == 0
+		|| (now_ns >= d.last_trigger_ns && i64(now_ns - d.last_trigger_ns) >= d.interval.nanoseconds()) {
+		d.last_trigger_ns = now_ns
 		return true
 	}
 	return false
@@ -271,7 +281,7 @@ pub fn (mut d Debouncer) can_trigger() bool {
 
 // reset clears the last trigger timestamp.
 pub fn (mut d Debouncer) reset() {
-	d.last_trigger = time.Time{}
+	d.last_trigger_ns = 0
 }
 
 // ============================================================================

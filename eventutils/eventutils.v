@@ -43,7 +43,8 @@ pub fn (mut e EventEmitter) off(event string) {
 // emit dispatches an event to all registered listeners with the provided payload string.
 pub fn (mut e EventEmitter) emit(event string, payload string) {
 	if event in e.listeners {
-		for handler in e.listeners[event] {
+		handlers := e.listeners[event].clone()
+		for handler in handlers {
 			handler(payload)
 		}
 	}

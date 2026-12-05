@@ -521,7 +521,11 @@ fn main() {
 			mut args := []string{}
 			if use_extended { args << '-E' }
 			if use_quiet { args << '-n' }
-			args << ['-i', '']
+			if sed_bin.ends_with('gsed') {
+				args << '-i'
+			} else {
+				args << ['-i', '']
+			}
 			args << ['-e', script_expr]
 			args << file
 

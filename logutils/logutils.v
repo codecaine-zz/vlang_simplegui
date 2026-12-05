@@ -94,7 +94,8 @@ pub fn (l Logger) format_message(level LogLevel, msg string, now time.Time, colo
 		// magenta
 	}
 
-	return '${ts}${prefix} ${msg}'
+	safe_msg := msg.replace('\r', '\\r').replace('\n', '\\n')
+	return '${ts}${prefix} ${safe_msg}'
 }
 
 // log formats and emits a log message according to logger configuration.

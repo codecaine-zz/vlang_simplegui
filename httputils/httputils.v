@@ -122,17 +122,22 @@ pub:
 
 // backoff_delay returns the wait before retry number `attempt` (1-based), capped at max_delay_ms.
 pub fn backoff_delay(attempt int, config RetryConfig) time.Duration {
-	mut delay := f64(config.initial_delay_ms)
-	for _ in 1 .. attempt {
+	mut delay := if config.initial_delay_ms > 0 { f64(config.initial_delay_ms) } else { 0.0 }
+	capped_attempt := if attempt > 60 { 60 } else { attempt }
+	for _ in 1 .. capped_attempt {
 		delay *= config.backoff_factor
-		if delay >= f64(config.max_delay_ms) {
+		if config.max_delay_ms > 0 && delay >= f64(config.max_delay_ms) {
+			break
+		}
+		if delay >= 3.6e12 {
+			delay = 3.6e12
 			break
 		}
 	}
 	if config.max_delay_ms > 0 && delay > f64(config.max_delay_ms) {
 		delay = f64(config.max_delay_ms)
 	}
-	mut ms := i64(delay)
+	mut ms := if delay > 0.0 { i64(delay) } else { i64(0) }
 	if config.jitter && ms > 0 {
 		ms = rand.i64n(ms + 1) or { ms }
 	}
@@ -231,7 +236,7 @@ pub fn post_multipart(url string, fields map[string]string, files map[string]str
 
 	// Add text fields
 	for k, v in fields {
-		safe_k := k.replace('"', '').replace('\r', '').replace('\n', '')
+		safe_k := k.replace('\\', '').replace('"', '').replace('\r', '').replace('\n', '')
 		body.write_string('--${boundary}\r\n')
 		body.write_string('Content-Disposition: form-data; name="${safe_k}"\r\n\r\n')
 		body.write_string(v)
@@ -244,8 +249,10 @@ pub fn post_multipart(url string, fields map[string]string, files map[string]str
 			return error('file not found for upload: ${file_path}')
 		}
 		filename := os.file_name(file_path)
-		safe_field := field_name.replace('"', '').replace('\r', '').replace('\n', '')
-		safe_filename := filename.replace('"', '').replace('\r', '').replace('\n', '')
+		safe_field := field_name.replace('\\', '').replace('"', '').replace('\r', '').replace('\n',
+			'')
+		safe_filename := filename.replace('\\', '').replace('"', '').replace('\r', '').replace('\n',
+			'')
 		content := os.read_file(file_path)!
 		body.write_string('--${boundary}\r\n')
 		body.write_string('Content-Disposition: form-data; name="${safe_field}"; filename="${safe_filename}"\r\n')

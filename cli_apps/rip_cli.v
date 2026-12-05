@@ -33,7 +33,7 @@ fn main() {
 	// 1. Graveyard info query
 	if app.get_flag_bool('graveyard') {
 		if has_rip {
-			out, _ := app.exec_safe('rip', ['graveyard'])
+			out, _ := app.exec_safe('rip', ['--graveyard'])
 			gy_path := out.trim_space()
 			app.info('Graveyard Location: ${gy_path}')
 			if os.exists(gy_path) {
@@ -254,7 +254,7 @@ fn run_interactive(mut app simplecli.SimpleCli, has_rip bool) {
 			}
 		}
 		'Show Graveyard Vault Path & Status (-g)' {
-			out, _ := app.exec_safe('rip', ['graveyard'])
+			out, _ := app.exec_safe('rip', ['--graveyard'])
 			gy := out.trim_space()
 			app.info('Graveyard Path: ${gy}')
 			if os.exists(gy) {

@@ -76,9 +76,19 @@ fn extract_one_entry(mut z szip.Zip, idx int, dest_dir string, overwrite bool) !
 	if !overwrite && os.exists(target) {
 		return error('refusing to overwrite existing file: ${target}')
 	}
+	if os.is_link(target) {
+		return error('refusing to write through existing symlink: ${target}')
+	}
 	parent := os.dir(target)
 	if !os.exists(parent) {
 		os.mkdir_all(parent)!
+	}
+	if os.exists(dest_dir) {
+		real_base := os.real_path(dest_dir)
+		real_parent := os.real_path(parent)
+		if real_parent != real_base && !real_parent.starts_with(real_base + os.path_separator) {
+			return error('symlink in destination path escapes base directory: ${target}')
+		}
 	}
 	raw_sz := z.size()
 	if raw_sz > u64(max_i32) {

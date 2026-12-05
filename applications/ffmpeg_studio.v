@@ -498,9 +498,12 @@ fn main() {
 			if end_t != '' {
 				cmd_parts << ['-t', simplegui.quote_arg(end_t)]
 			}
-			if win.get_bool('chk_trim_fast') {
+			if win.get_bool('chk_trim_fast') && !win.get_bool('chk_fade_in_out') {
 				cmd_parts << ['-c', 'copy']
 			} else {
+				if win.get_bool('chk_fade_in_out') {
+					cmd_parts << ['-vf', 'fade=t=in:st=0:d=1', '-af', 'afade=t=in:st=0:d=1']
+				}
 				cmd_parts << ['-c:v', 'libx264', '-c:a', 'aac']
 			}
 		} else if current_tab.contains('Aspect') || current_tab.contains('Filters') {

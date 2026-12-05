@@ -408,9 +408,19 @@ pub fn extract_entries(entries []TarEntry, dest_dir string) ! {
 		if entry.is_dir {
 			os.mkdir_all(target_path)!
 		} else if is_regular_entry(entry) {
+			if os.is_link(target_path) {
+				return error('refusing to write through existing symlink: ${target_path}')
+			}
 			dir := os.dir(target_path)
 			if !os.exists(dir) {
 				os.mkdir_all(dir)!
+			}
+			if os.exists(dest_dir) {
+				real_base := os.real_path(dest_dir)
+				real_dir := os.real_path(dir)
+				if real_dir != real_base && !real_dir.starts_with(real_base + os.path_separator) {
+					return error('symlink in destination path escapes base directory: ${target_path}')
+				}
 			}
 			os.write_file_array(target_path, entry.data)!
 			if entry.mode > 0 {

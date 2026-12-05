@@ -96,11 +96,15 @@ pub fn time_until_at(t time.Time, now time.Time) string {
 
 // format_duration returns a formatted string for a duration (e.g. "1h 23m 45s" or "250ms").
 pub fn format_duration(d time.Duration) string {
+	if d < 0 {
+		pos := if i64(d) == min_i64 { time.Duration(max_i64) } else { time.Duration(-i64(d)) }
+		return '-' + format_duration(pos)
+	}
 	ms := d.milliseconds()
 	if ms < 1000 {
 		return '${ms}ms'
 	}
-	seconds := int(ms / 1000)
+	seconds := ms / 1000
 	if seconds < 60 {
 		return '${seconds}s'
 	}
@@ -175,38 +179,37 @@ pub fn days_between(a time.Time, b time.Time) int {
 // Stopwatch represents a high-resolution timer for benchmarking and profiling.
 pub struct Stopwatch {
 mut:
-	start_time time.Time
-	stop_time  time.Time
-	running    bool
+	start_ns u64
+	stop_ns  u64
+	running  bool
 }
 
 // new_stopwatch creates and starts a new Stopwatch.
 pub fn new_stopwatch() Stopwatch {
-	mut sw := Stopwatch{
-		start_time: time.now()
-		running:    true
+	return Stopwatch{
+		start_ns: time.sys_mono_now()
+		running:  true
 	}
-	return sw
 }
 
 // start resets and starts the stopwatch.
 pub fn (mut sw Stopwatch) start() {
-	sw.start_time = time.now()
+	sw.start_ns = time.sys_mono_now()
 	sw.running = true
 }
 
 // stop stops the stopwatch.
 pub fn (mut sw Stopwatch) stop() {
 	if sw.running {
-		sw.stop_time = time.now()
+		sw.stop_ns = time.sys_mono_now()
 		sw.running = false
 	}
 }
 
 // reset clears the stopwatch state.
 pub fn (mut sw Stopwatch) reset() {
-	sw.start_time = time.Time{}
-	sw.stop_time = time.Time{}
+	sw.start_ns = 0
+	sw.stop_ns = 0
 	sw.running = false
 }
 
@@ -217,8 +220,11 @@ pub fn (sw Stopwatch) is_running() bool {
 
 // elapsed returns the duration recorded by the stopwatch.
 pub fn (sw Stopwatch) elapsed() time.Duration {
-	end := if sw.running { time.now() } else { sw.stop_time }
-	return end - sw.start_time
+	end := if sw.running { time.sys_mono_now() } else { sw.stop_ns }
+	if end <= sw.start_ns {
+		return time.Duration(0)
+	}
+	return time.Duration(i64(end - sw.start_ns))
 }
 
 // elapsed_ms returns the elapsed time in milliseconds as a float.
@@ -235,9 +241,10 @@ pub fn (sw Stopwatch) elapsed_seconds() f64 {
 
 // measure executes a function and returns the duration it took to complete.
 pub fn measure(action fn ()) time.Duration {
-	start := time.now()
+	start := time.sys_mono_now()
 	action()
-	return time.now() - start
+	end := time.sys_mono_now()
+	return if end > start { time.Duration(i64(end - start)) } else { time.Duration(0) }
 }
 
 // BenchmarkResult contains timing and throughput metrics from a benchmark run.
@@ -258,12 +265,13 @@ pub fn (b BenchmarkResult) str() string {
 // benchmark_fn runs a function for N iterations and returns throughput and timing metrics.
 pub fn benchmark_fn(name string, iterations int, f fn ()) BenchmarkResult {
 	iters := if iterations > 0 { iterations } else { 1 }
-	start := time.now()
+	start := time.sys_mono_now()
 	for _ in 0 .. iters {
 		f()
 	}
-	total_duration := time.now() - start
-	total_ms := f64(total_duration.nanoseconds()) / 1_000_000.0
+	end := time.sys_mono_now()
+	total_ns := if end > start { end - start } else { u64(0) }
+	total_ms := f64(total_ns) / 1_000_000.0
 	avg_ms := total_ms / f64(iters)
 	total_sec := total_ms / 1000.0
 	ops_sec := if total_sec > 0.0 { f64(iters) / total_sec } else { 0.0 }

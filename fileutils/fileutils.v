@@ -115,11 +115,13 @@ pub fn load_config_from_file(path string, defaults map[string]string) !map[strin
 			continue
 		}
 		mut value := trimmed_line[index + 1..].trim_space()
-		if value.contains('#') {
-			comment_index := value.index('#')
-			if comment_index != none {
-				value = value[..comment_index].trim_space()
-			}
+		if (value.starts_with('"') && value.ends_with('"') && value.len >= 2)
+			|| (value.starts_with("'") && value.ends_with("'") && value.len >= 2) {
+			value = value[1..value.len - 1]
+		} else if comment_index := value.index(' #') {
+			value = value[..comment_index].trim_space()
+		} else if tab_comment := value.index('\t#') {
+			value = value[..tab_comment].trim_space()
 		}
 		config[key] = value
 	}
@@ -445,7 +447,12 @@ pub fn file_hash_sha256(path string) !string {
 	mut d := sha256.new()
 	mut buf := []u8{len: 64 * 1024}
 	for {
-		n := f.read(mut buf) or { break }
+		n := f.read(mut buf) or {
+			if err is os.Eof {
+				break
+			}
+			return err
+		}
 		if n <= 0 {
 			break
 		}

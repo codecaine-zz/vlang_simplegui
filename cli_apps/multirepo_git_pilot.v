@@ -59,7 +59,7 @@ fn main() {
 		app.step(2, 'Running parallel git fetch across ${repos.len} repos')
 		mut fetch_cmds := []string{}
 		for r in repos {
-			fetch_cmds << 'cd "${r}" && git fetch --all --prune'
+			fetch_cmds << 'cd ${simplecli.quote_path(r)} && git fetch --all --prune'
 		}
 		app.parallel_exec(fetch_cmds)
 		app.success('Fetch completed.')

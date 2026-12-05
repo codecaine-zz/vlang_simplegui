@@ -70,22 +70,24 @@ pub fn (mut e EventEmitter) on_any(handler AnyHandler) int {
 // unsubscribe removes a single subscription by id. Returns true if one was removed.
 pub fn (mut e EventEmitter) unsubscribe(id int) bool {
 	for ev, list in e.subs {
-		idx := list.map(it.id).index(id)
-		if idx >= 0 {
-			mut nl := list.clone()
-			nl.delete(idx)
-			if nl.len == 0 {
-				e.subs.delete(ev)
-			} else {
-				e.subs[ev] = nl
+		for idx, sub in list {
+			if sub.id == id {
+				mut nl := list.clone()
+				nl.delete(idx)
+				if nl.len == 0 {
+					e.subs.delete(ev)
+				} else {
+					e.subs[ev] = nl
+				}
+				return true
 			}
-			return true
 		}
 	}
-	idx := e.any.map(it.id).index(id)
-	if idx >= 0 {
-		e.any.delete(idx)
-		return true
+	for idx, sub in e.any {
+		if sub.id == id {
+			e.any.delete(idx)
+			return true
+		}
 	}
 	return false
 }

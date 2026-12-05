@@ -206,8 +206,8 @@ pub fn get_or_set_lru[T](mut cache LRUCache[T], key string, fetcher fn () !T) !T
 // ============================================================================
 
 struct TTLEntry[T] {
-	val        T
-	expires_at time.Time
+	val           T
+	expires_at_ns u64
 }
 
 // TTLCache stores values with an expiration duration. Expired items are ignored and can be cleaned up.
@@ -232,10 +232,14 @@ pub fn (mut c TTLCache[T]) set(key string, val T) {
 
 // set_with_ttl inserts or updates a key with a custom expiration duration.
 pub fn (mut c TTLCache[T]) set_with_ttl(key string, val T, ttl time.Duration) {
-	now := time.now()
+	if ttl <= 0 {
+		c.items.delete(key)
+		return
+	}
+	now_ns := time.sys_mono_now()
 	c.items[key] = TTLEntry[T]{
-		val:        val
-		expires_at: now.add(ttl)
+		val:           val
+		expires_at_ns: now_ns + u64(ttl.nanoseconds())
 	}
 }
 
@@ -243,7 +247,7 @@ pub fn (mut c TTLCache[T]) set_with_ttl(key string, val T, ttl time.Duration) {
 // Expired items are lazily removed upon access.
 pub fn (mut c TTLCache[T]) get(key string) ?T {
 	entry := c.items[key] or { return none }
-	if time.now().unix_nano() >= entry.expires_at.unix_nano() {
+	if time.sys_mono_now() >= entry.expires_at_ns {
 		c.items.delete(key)
 		return none
 	}
@@ -253,13 +257,13 @@ pub fn (mut c TTLCache[T]) get(key string) ?T {
 // has checks whether a key is present and currently unexpired.
 pub fn (c &TTLCache[T]) has(key string) bool {
 	entry := c.items[key] or { return false }
-	return time.now().unix_nano() < entry.expires_at.unix_nano()
+	return time.sys_mono_now() < entry.expires_at_ns
 }
 
 // delete removes a key from the cache, returning true if it existed and was not expired.
 pub fn (mut c TTLCache[T]) delete(key string) bool {
 	entry := c.items[key] or { return false }
-	expired := time.now().unix_nano() >= entry.expires_at.unix_nano()
+	expired := time.sys_mono_now() >= entry.expires_at_ns
 	c.items.delete(key)
 	return !expired
 }
@@ -267,10 +271,10 @@ pub fn (mut c TTLCache[T]) delete(key string) bool {
 // cleanup_expired sweeps the cache and purges all expired entries.
 // Returns the number of purged items.
 pub fn (mut c TTLCache[T]) cleanup_expired() int {
-	now_nano := time.now().unix_nano()
+	now_ns := time.sys_mono_now()
 	mut expired_keys := []string{}
 	for key, entry in c.items {
-		if now_nano >= entry.expires_at.unix_nano() {
+		if now_ns >= entry.expires_at_ns {
 			expired_keys << key
 		}
 	}
@@ -287,10 +291,10 @@ pub fn (mut c TTLCache[T]) clear() {
 
 // len returns the count of unexpired items in the cache.
 pub fn (c &TTLCache[T]) len() int {
-	now_nano := time.now().unix_nano()
+	now_ns := time.sys_mono_now()
 	mut count := 0
 	for _, entry in c.items {
-		if now_nano < entry.expires_at.unix_nano() {
+		if now_ns < entry.expires_at_ns {
 			count++
 		}
 	}

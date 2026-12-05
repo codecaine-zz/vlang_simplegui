@@ -33,6 +33,21 @@ fn find_tag_end(s string, start int) ?int {
 	return none
 }
 
+fn find_closing_raw_tag_end(lower string, tag string, from int) int {
+	needle := '</${tag}'
+	mut pos := from
+	for pos < lower.len {
+		close := lower.index_after(needle, pos) or { return lower.len }
+		after := close + needle.len
+		if after >= lower.len || lower[after] in [` `, `\t`, `\n`, `\r`, `>`, `/`] {
+			gt := lower.index_after('>', after) or { return lower.len }
+			return gt + 1
+		}
+		pos = close + 2
+	}
+	return lower.len
+}
+
 // html_to_text converts HTML to readable plain text: drops <script>/<style>/comments,
 // turns block elements and <br> into newlines, decodes entities and collapses blanks.
 pub fn html_to_text(html string) string {
@@ -54,9 +69,7 @@ pub fn html_to_text(html string) string {
 					is_boundary := after >= lower.len
 						|| lower[after] in [` `, `\t`, `\n`, `\r`, `>`, `/`]
 					if is_boundary {
-						close := lower.index_after('</${t}', after) or { html.len }
-						gt := lower.index_after('>', close) or { html.len - 1 }
-						i = gt + 1
+						i = find_closing_raw_tag_end(lower, t, after)
 						skipped = true
 						break
 					}
@@ -118,31 +131,54 @@ fn safe_href(raw string) ?string {
 
 fn extract_href(attrs string) ?string {
 	l := ascii_lower(attrs)
-	idx := l.index('href') or { return none }
-	mut j := idx + 4
-	for j < attrs.len && attrs[j] == ` ` {
-		j++
+	mut i := 0
+	for i < attrs.len {
+		for i < attrs.len && (attrs[i] <= 32 || attrs[i] == `/`) {
+			i++
+		}
+		if i >= attrs.len {
+			break
+		}
+		name_start := i
+		for i < attrs.len && attrs[i] > 32 && attrs[i] != `=` && attrs[i] != `/` && attrs[i] != `"`
+			&& attrs[i] != `'` {
+			i++
+		}
+		attr_name := l[name_start..i]
+		for i < attrs.len && attrs[i] <= 32 {
+			i++
+		}
+		if i >= attrs.len || attrs[i] != `=` {
+			if attr_name == '' {
+				i++
+			}
+			continue
+		}
+		i++
+		for i < attrs.len && attrs[i] <= 32 {
+			i++
+		}
+		if i >= attrs.len {
+			break
+		}
+		mut val := ''
+		q := attrs[i]
+		if q == `"` || q == `'` {
+			end := attrs.index_after(q.ascii_str(), i + 1) or { return none }
+			val = attrs[i + 1..end]
+			i = end + 1
+		} else {
+			val_start := i
+			for i < attrs.len && attrs[i] > 32 && attrs[i] != `>` {
+				i++
+			}
+			val = attrs[val_start..i]
+		}
+		if attr_name == 'href' {
+			return val
+		}
 	}
-	if j >= attrs.len || attrs[j] != `=` {
-		return none
-	}
-	j++
-	for j < attrs.len && attrs[j] == ` ` {
-		j++
-	}
-	if j >= attrs.len {
-		return none
-	}
-	q := attrs[j]
-	if q == `"` || q == `'` {
-		end := attrs.index_after(q.ascii_str(), j + 1) or { return none }
-		return attrs[j + 1..end]
-	}
-	mut e := j
-	for e < attrs.len && attrs[e] != ` ` {
-		e++
-	}
-	return attrs[j..e]
+	return none
 }
 
 // sanitize_html makes untrusted HTML safe to embed: tags in `allowed` are kept with
@@ -172,9 +208,7 @@ pub fn sanitize_html(input string, allowed []string) string {
 			raw_name := body.all_before(' ').all_before('\t').all_before('\n').all_before('\r').all_before('/')
 			name := ascii_lower(raw_name)
 			if !closing && name in ['script', 'style', 'iframe', 'object', 'embed', 'template'] {
-				close := lower.index_after('</${name}', gt) or { input.len }
-				end := lower.index_after('>', close) or { input.len - 1 }
-				i = end + 1
+				i = find_closing_raw_tag_end(lower, name, gt + 1)
 				continue
 			}
 			if name.len > 0 && name in allowed {

@@ -982,6 +982,11 @@ fn main() {
 		win.set('lbl_stats',
 			'📊 Lines: ${line_count}  |  Words: ${word_count}  |  Chars: ${char_count}  |  Bytes: ${byte_count} B  |  Encoding: UTF-8  |  View: ${state.active_view}')
 
+		// Only compute expensive hashes and word frequencies when telemetry tab is active or initial load
+		if state.active_view != '📊 Telemetry & Stats' && win.get('txt_stats_report') != '' {
+			return
+		}
+
 		// If telemetry tab is visible or generated, populate full report
 		mut max_line_len := 0
 		mut longest_line := ''
@@ -1107,7 +1112,6 @@ fn main() {
 			w.set_html('html_preview', rendered)
 			w.toast('Rendered Markdown WebKit view.')
 		} else if tab == '📊 Telemetry & Stats' {
-			update_telemetry(mut w, state)
 			w.toast('Updated document telemetry report.')
 		}
 
@@ -2303,7 +2307,7 @@ fn main() {
 		save_doc(mut w, mut state, update_telemetry)
 	})
 
-	win.add_menu_item('Edit', 'Copy All Text', 'c', fn (mut w simplegui.SimpleWindow) {
+	win.add_menu_item('Edit', 'Copy All Text', 'k', fn (mut w simplegui.SimpleWindow) {
 		w.copy_to_clipboard(w.get('txt_editor'))
 		w.toast('Copied document.')
 	})

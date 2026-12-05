@@ -144,7 +144,6 @@ fn main() {
 	println('Starting SimpleGUI - OmniTool Studio Pro (Modern Unix Powerhouse)...')
 
 	mut win := simplegui.new_simple_window('SimpleGUI - OmniTool Studio Pro', 1280, 960)
-	win.set_fullscreen(true)
 	win.restore_saved_theme()
 	win.set_spacing(8)
 	win.set_padding(14)

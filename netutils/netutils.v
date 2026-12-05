@@ -202,10 +202,17 @@ pub fn send_framed_msg(mut conn net.TcpConn, payload []u8) ! {
 	buf[5] = u8((u32(payload.len) >> 16) & 0xff)
 	buf[6] = u8((u32(payload.len) >> 8) & 0xff)
 	buf[7] = u8(u32(payload.len) & 0xff)
-	for i in 0 .. payload.len {
-		buf[8 + i] = payload[i]
+	if payload.len > 0 {
+		copy(mut buf[8..], payload)
 	}
-	conn.write(buf)!
+	mut written := 0
+	for written < buf.len {
+		n := conn.write(buf[written..])!
+		if n <= 0 {
+			return error('failed to write framed message')
+		}
+		written += n
+	}
 }
 
 fn read_exact(mut conn net.TcpConn, size int) ![]u8 {

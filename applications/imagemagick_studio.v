@@ -500,6 +500,10 @@ fn main() {
 			if win.get_bool('chk_autotrim') {
 				cmd_parts << ['-trim', '+repage']
 			}
+			if win.get_bool('chk_dropshadow') {
+				cmd_parts << ['\\(', '+clone', '-background', 'black', '-shadow', '60x8+8+8', '\\)',
+					'+swap', '-background', 'none', '-layers', 'merge', '+repage']
+			}
 		} else if current_tab.contains('Filters') || current_tab.contains('Enhance') {
 			filt := win.get('dd_filter')
 			if filt.contains('Auto-Level') {
@@ -561,12 +565,18 @@ fn main() {
 			mut g := 'SouthEast'
 			if pos.contains('Center') {
 				g = 'Center'
-			} else if pos.contains('South') {
-				g = 'South'
-			} else if pos.contains('NorthEast') {
-				g = 'NorthEast'
+			} else if pos.contains('SouthEast') {
+				g = 'SouthEast'
 			} else if pos.contains('SouthWest') {
 				g = 'SouthWest'
+			} else if pos.contains('NorthEast') {
+				g = 'NorthEast'
+			} else if pos.contains('NorthWest') {
+				g = 'NorthWest'
+			} else if pos.contains('South') {
+				g = 'South'
+			} else if pos.contains('North') {
+				g = 'North'
 			}
 
 			sz := win.get('dd_wm_size')

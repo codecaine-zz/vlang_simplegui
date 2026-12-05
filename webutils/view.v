@@ -722,7 +722,8 @@ fn (mut r Renderer) eval(e Expr) !json2.Any {
 }
 
 fn is_safe_output(e Expr) bool {
-	return (e.kind == .filter && e.name in safe_filters) || (e.kind == .call && e.name == 'include')
+	return ((e.kind == .filter || e.kind == .call) && e.name in safe_filters)
+		|| (e.kind == .call && e.name == 'include')
 }
 
 fn (mut r Renderer) render_loop_item(n TNode, key json2.Any, item json2.Any, i int, total int) ! {

@@ -87,21 +87,220 @@ fn main() {
 	// Hero Banner + Top Command Deck
 	win.add_hero_banner(
 		'omni_hero',
-		' Complete macOS Native Controls & Frameworks Encyclopedia (150+ Controls)',
-		'Every single AppKit, WebKit, PDFKit, AVKit, MetalKit, MapKit, EDR/HDR, Developer IDE, Chart & 4D VFX control in one executable.',
+		' Complete macOS Native Controls & Frameworks Encyclopedia (180+ Controls)',
+		'Every single AppKit, WebKit, PDFKit, AVKit, MetalKit, MapKit, EDR/HDR, Pro Studio, Telemetry, Chart & 4D VFX control in one executable.',
 		'⚡ Pulse All Live Telemetry',
 		'ocean',
 	)
 
 	win.begin_row('row_top_deck')
-	win.add_badge('bdg_total', '150+ NATIVE CONTROLS', 'success')
-	win.add_badge('bdg_frameworks', 'Metal 3 PBR · Rigid-Body Physics · Spring Telemetry · AppKit', 'info')
+	win.add_badge('bdg_total', '180+ NATIVE CONTROLS', 'success')
+	win.add_badge('bdg_frameworks', 'Metal 3 PBR · Pro Studio · Avionics · BI Pivot · AppKit', 'info')
 	win.add_theme_menu('omni_theme_menu', 'Omega Pantheon 3099 Singularity')
 	win.add_button('btn_phys_blast', '💥 Physics Shockwave')
 	win.add_button('btn_phys_rev', '🏎️ Rev Spring Cockpit')
 	win.add_button('btn_phys_mesh', '🧊 Cycle 3D Solid Mesh')
 	win.add_button('btn_top_sfx', '🔊 Play Synth Chord')
 	win.add_button('btn_top_toast', '🔔 Toast Banner')
+	win.end_row()
+
+	// ========================================================================
+	// NEW PRO STUDIO, AVIONICS, TELEMETRY, ENTERPRISE BI & MODERN FORM DECK (24 Controls)
+	// ========================================================================
+	win.add_section_header(
+		'sec_15_pro_studio_telemetry_bi',
+		'New Pro Studio, Avionics, Global Telemetry, Profiler, Enterprise BI & Modern Controls (24 New Controls)',
+		'Image Compare · QR Matrix · Rich Text · Multi-Select · Upload Queue · Carousel · Treemap · Box Plot · Quadrant · Flame Graph · NLE Timeline · Curve Editor · DAW Mixer · Spectrogram · Navball · Schedule · Mind Map · ER Diagram · Query Builder · Geo Traffic · Gamepad · CPU Cores · Radial Pie · Pivot Table',
+	)
+
+	is_page_2 := '--page-2' in os.args
+	if !is_page_2 {
+		win.begin_row('row_new_pro_1')
+		win.add_image_compare_slider('pro_img_cmp', 'RAW Path-Traced', 'Metal 3 Denoised + Bloom',
+			54.0, 155).width(340)
+		win.add_attitude_indicator('pro_navball', 'AVIONICS NAVBALL', 8.5, -14.0, 278.0,
+			42500.0, 165).width(240)
+		win.add_world_map_traffic('pro_world_map', 'GLOBAL ANYCAST & CDN FABRIC', 'US-EAST -> EU-CENTRAL',
+			184.6, 12, 155).width(440)
+		win.add_spectrogram('pro_spectro', 'WATERFALL FFT SONOGRAM (20Hz-24kHz)', 'magma',
+			2400.0, 24000.0, 155).width(380)
+		win.add_qr_code('pro_qr', 'https://github.com/codecaine-zz/vlang_simplegui', 'SCAN DOCS & REPO',
+			155).width(190)
+		win.end_row()
+
+		win.begin_row('row_new_pro_2')
+		win.add_video_timeline('pro_nle_timeline', '4K HDR Master Sequence', [
+			'V1 · 4K ProRes 4444 Camera A',
+			'V2 · Metal 3 Bloom & LUT Grade',
+			'A1 · 48kHz 24-Bit Dolby Atmos Master',
+			'FX · Keyframe Camera Shake & Warp',
+		], 38.5, 120.0, 165).width(540)
+		win.add_mixer_channel_strip('pro_daw_mixer', 'DAW Mixing Console', [
+			'Kick',
+			'Sub',
+			'Synth',
+			'Vox',
+			'FX',
+			'Bus A',
+			'Atmos',
+			'Master',
+		], [84.0, 78.0, 91.0, 86.0, 68.0, 74.0, 80.0, 92.0], [0.0, 0.0, -0.18, 0.12, -0.28, 0.08,
+			-0.10, 0.0], 175).width(480)
+		win.add_curve_editor('pro_bezier_curve', 'EASE-IN-OUT CUBIC BEZIER', 0.42, 0.0,
+			0.58, 1.0, 165).width(320)
+		win.add_radial_menu('pro_radial_pie', 'PIE GESTURE', [
+			'Orbit',
+			'Extrude',
+			'Bevel',
+			'Sculpt',
+			'Shader',
+			'Bake',
+		], ['🪐', '📐', '💎', '🎨', '🌌', '🔥'], 0, 175).width(240)
+		win.end_row()
+
+		win.begin_row('row_new_pro_3')
+		win.add_flame_graph('pro_flame_graph', 'CPU & METAL GPU CALL STACK PROFILER (16.6ms Frame)',
+			[
+				simplegui.FlameSpan{'main_loop (100%)', 0, 0.0, 100.0, '#EF4444'},
+				simplegui.FlameSpan{'render_frame (74%)', 1, 5.0, 74.0, '#F97316'},
+				simplegui.FlameSpan{'metal_pbr_pass (48%)', 2, 8.0, 48.0, '#F59E0B'},
+				simplegui.FlameSpan{'bvh_ray_traverse (31%)', 3, 12.0, 31.0, '#10B981'},
+				simplegui.FlameSpan{'bloom_post_fx (22%)', 2, 58.0, 21.0, '#06B6D4'},
+				simplegui.FlameSpan{'physics_step (20%)', 1, 80.0, 18.0, '#8B5CF6'},
+			], 165).width(540)
+		win.add_cpu_core_map('pro_cpu_cores', 'APPLE M4 MAX 16-CORE LOAD & DIE THERMALS',
+			[
+				94.0,
+				88.0,
+				91.0,
+				85.0,
+				76.0,
+				82.0,
+				79.0,
+				68.0,
+				54.0,
+				48.0,
+				62.0,
+				58.0,
+				32.0,
+				28.0,
+				25.0,
+				22.0,
+			], 58.0, 4.4, 155).width(440)
+		win.add_gamepad_controller('pro_gamepad', 'DUALSENSE / XBOX HID TELEMETRY', -0.25,
+			0.42, 0.68, -0.18, 0x05, 165).width(380)
+		win.end_row()
+	}
+
+	r4_h := if is_page_2 { 132 } else { 155 }
+	win.begin_row('row_new_pro_4')
+	win.add_treemap_chart('pro_treemap', 'GPU VRAM & ASSET FOOTPRINT TREEMAP', [
+		'4K PBR Textures',
+		'Metal Shaders',
+		'BVH Accel Meshes',
+		'PCM Audio Stem',
+		'UI Glyph Atlas',
+		'Uniform Buffers',
+	], [420.0, 260.0, 195.0, 120.0, 75.0, 45.0], [
+		'#00F5D4',
+		'#38BDF8',
+		'#A855F7',
+		'#F43F5E',
+		'#F59E0B',
+		'#10B981',
+	], r4_h).width(440)
+	win.add_box_plot_chart('pro_boxplot', 'LATENCY QUARTILES (P5 / Q1 / MEDIAN / Q3 / P95)', [
+		simplegui.BoxPlotSeries{'Metal 3', 1.2, 2.4, 3.1, 4.2, 5.8},
+		simplegui.BoxPlotSeries{'WebGPU', 2.5, 4.1, 5.6, 7.4, 9.8},
+		simplegui.BoxPlotSeries{'OpenGL', 4.8, 7.2, 9.5, 12.6, 16.4},
+		simplegui.BoxPlotSeries{'CPU SW', 9.0, 13.5, 18.2, 24.0, 31.5},
+	], r4_h).width(440)
+	win.add_quadrant_chart('pro_quadrant', 'GARTNER MAGIC QUADRANT / EISENHOWER MATRIX', 'Execution Velocity', 'Architectural Completeness', [
+		simplegui.QuadrantPoint{'SimpleGUI V', 88.0, 91.0, 11.0, '#00F5D4'},
+		simplegui.QuadrantPoint{'SwiftUI', 72.0, 62.0, 9.0, '#38BDF8'},
+		simplegui.QuadrantPoint{'Electron', 58.0, 34.0, 8.0, '#F59E0B'},
+		simplegui.QuadrantPoint{'Qt6 C++', 62.0, 82.0, 10.0, '#A855F7'},
+	], r4_h).width(440)
+	win.end_row()
+
+	win.begin_row('row_new_pro_5')
+	win.add_mind_map('pro_mind_map', 'SimpleGUI Core', [
+		'AppKit Native',
+		'Metal 3 Shaders',
+		'Pro Audio/Video',
+		'Enterprise BI',
+	], ['Cocoa NSView', '120Hz Raymarch', 'NLE + DAW Mixer', 'Pivot & SQL'], [
+		'#00F5D4',
+		'#38BDF8',
+		'#A855F7',
+		'#10B981',
+	], r4_h).width(440)
+	win.add_er_diagram('pro_er_schema', 'Cloud Telemetry Schema', [
+		'users',
+		'organizations',
+		'deployments',
+	], [
+		'PK id UUID|email VARCHAR|org_id FK',
+		'PK id UUID|name TEXT|plan_tier TEXT',
+		'PK id UUID|FK user_id UUID|status TEXT',
+	], r4_h).width(480)
+	win.add_query_builder('pro_sql_builder', 'AND', [
+		simplegui.QueryRule{'region', '=', 'us-east-1'},
+		simplegui.QueryRule{'p99_latency_ms', '<', '12.5'},
+		simplegui.QueryRule{'gpu_tier', 'IN', 'M4-Max,H100'},
+	], r4_h).width(460)
+	win.end_row()
+
+	win.begin_row('row_new_pro_6')
+	win.add_schedule_planner('pro_schedule', 'Engineering Sprint Time-Blocking', [
+		simplegui.ScheduleEvent{'Metal 3 Shaders', 0, 9.0, 2.0, '#00F5D4'},
+		simplegui.ScheduleEvent{'CoreAudio DSP', 1, 11.0, 2.0, '#38BDF8'},
+		simplegui.ScheduleEvent{'Enterprise BI', 2, 10.0, 3.0, '#A855F7'},
+		simplegui.ScheduleEvent{'Avionics QA', 3, 13.0, 2.0, '#F59E0B'},
+		simplegui.ScheduleEvent{'v2.5 Release', 4, 14.0, 2.0, '#10B981'},
+	], r4_h).width(480)
+	win.add_pivot_table('pro_pivot_bi', 'REVENUE BY REGION × QUARTER ($M)', [
+		'North America',
+		'Europe (EMEA)',
+		'Asia-Pacific',
+		'Latin America',
+	], [
+		'Q1',
+		'Q2',
+		'Q3',
+		'Q4',
+	], [
+		[14.2, 16.8, 19.4, 24.1],
+		[9.8, 11.2, 13.5, 16.9],
+		[11.4, 13.9, 17.2, 21.6],
+		[4.6, 5.4, 6.8, 8.9],
+	], r4_h).width(520)
+	win.add_carousel('pro_carousel', [
+		'Metal 3 Ray-Marched 4D Shaders',
+		'Pro Audio & Video NLE Studio',
+		'Aerospace & Global Telemetry',
+	], [
+		'Real-time 120Hz procedural SDFs & bloom',
+		'Multi-track timeline, 8-bus mixer & FFT waterfall',
+		'3-axis attitude navball, 16-core die map & Geo arcs',
+	], ['#00F5D4', '#38BDF8', '#A855F7'], 0, r4_h).width(380)
+	win.end_row()
+
+	win.begin_row('row_new_pro_7')
+	win.add_rich_text_editor('pro_richtext', 'ReleaseNotes_v2.5.md', '# Release Notes v2.5\nBold, Italic, Code & Lists with live word count and toolbar formatting.', 128).width(440)
+	win.add_multi_select('pro_multiselect', 'Target Frameworks', [
+		'macOS Sequoia',
+		'Metal 3',
+		'CoreAudio',
+		'WebKit',
+		'PDFKit',
+		'MapKit',
+	], ['macOS Sequoia', 'Metal 3', 'CoreAudio']).width(505)
+	win.add_file_upload_list('pro_uploads', 'Artifact Upload Queue', [
+		'macos_universal_binary.dmg',
+		'metal_shaders_lut.metallib',
+		'telemetry_parquet_dump.zst',
+	], ['48.2 MB', '14.6 MB', '112.0 MB'], [100.0, 76.0, 42.0], 128).width(440)
 	win.end_row()
 
 	// ========================================================================
@@ -928,6 +1127,13 @@ fn main() {
 		win.add_form_rating('QA Score', 'frm_rating', 5, 5)
 		win.add_form_progress('Upload Progress', 'frm_prog', 88)
 		win.add_form_link('Documentation', 'frm_link', 'Open API Reference', 'https://vlang.io')
+		win.add_form_multi_select('Target SDKs', 'frm_multi', ['AppKit', 'Metal 3', 'CoreAudio',
+			'AVKit'], ['AppKit', 'Metal 3'])
+		win.add_form_file_picker('Signing Cert', 'frm_cert_file', '/Users/codecaine/vlang_simplegui', 'Browse…', true)
+		win.add_form_pin_code('2FA Security PIN', 'frm_pin_otp', 6)
+		win.add_form_date_range('Sprint Window', 'frm_sprint_range', '2026-10-01', '2026-10-31')
+		win.add_form_tag_input('Release Tags', 'frm_rel_tags', ['v2.5', 'macos-native', 'universal'])
+		win.add_form_knob('Master Gain', 'frm_gain_knob', 84)
 	})
 
 	win.begin_row('row_labeled_helpers')
@@ -1107,15 +1313,80 @@ fn main() {
 
 	// Automated screenshot capture support (`--capture-dir <dir>`)
 	args := os.args
+	if '--verify-interactive' in args {
+		win.after(300, fn [is_page_2] (mut w simplegui.SimpleWindow) {
+			if !is_page_2 {
+				w.set_image_compare_split('pro_img_cmp', 68.5)
+				assert w.get_image_compare_split('pro_img_cmp') == 68.5
+				w.set_attitude_telemetry('pro_navball', 12.0, -22.0, 180.0, 38000.0)
+				p, r := w.get_attitude_pitch_roll('pro_navball')
+				assert p == 12.0 && r == -22.0
+				w.set_world_map_telemetry('pro_world_map', 'AP-TYO', 240.0, 8)
+				assert w.get_world_map_region('pro_world_map') == 'AP-TYO'
+				w.set_spectrogram_params('pro_spectro', 'viridis', 4800.0, 24000.0)
+				assert w.get_spectrogram_peak_freq('pro_spectro') == 4800.0
+				w.set_qr_code_payload('pro_qr', 'https://vlang.io', 'VLANG OFFICIAL')
+				assert w.get_qr_code_payload('pro_qr') == 'https://vlang.io'
+				w.set_video_timeline_playhead('pro_nle_timeline', 64.0)
+				assert w.get_video_timeline_playhead('pro_nle_timeline') == 64.0
+				w.set_mixer_channel_levels('pro_daw_mixer', [90.0, 82.0, 88.0, 94.0, 72.0, 79.0, 85.0, 96.0])
+				assert w.get_mixer_channel_level('pro_daw_mixer', 0) == 90.0
+				w.set_curve_editor_points('pro_bezier_curve', 0.25, 0.10, 0.25, 1.00)
+				assert w.get_curve_editor_css('pro_bezier_curve') == 'cubic-bezier(0.25, 0.10, 0.25, 1.00)'
+				w.set_radial_menu_selected('pro_radial_pie', 3)
+				assert w.get_radial_menu_selected('pro_radial_pie') == 3
+				w.set_flame_graph_selected('pro_flame_graph', 'metal_pbr_pass (48%)')
+				assert w.get_flame_graph_selected('pro_flame_graph') == 'metal_pbr_pass (48%)'
+				w.set_cpu_core_map_telemetry('pro_cpu_cores', [80.0, 80.0, 80.0, 80.0], 62.5, 4.5)
+				assert w.get_cpu_core_map_load('pro_cpu_cores') == 80.0
+				w.set_gamepad_state('pro_gamepad', 0.5, -0.5, -0.25, 0.75, 0x0F)
+				assert w.get_gamepad_buttons('pro_gamepad') == 0x0F
+			}
+			w.set_treemap_chart_data('pro_treemap', ['Textures', 'Shaders', 'Audio', 'UI'], [500.0, 300.0, 150.0, 80.0])
+			w.set_box_plot_medians('pro_boxplot', [2.8, 5.1, 8.9, 16.5])
+			w.set_quadrant_chart_points('pro_quadrant', [90.0, 74.0, 60.0, 64.0], [92.0, 64.0, 36.0, 84.0])
+			w.set_mind_map_root('pro_mind_map', 'SimpleGUI v2.5', ['AppKit', 'Metal 3', 'Studio', 'BI'])
+			w.set_er_diagram_tables('pro_er_schema', ['accounts', 'sessions'], ['PK id INT|email TEXT', 'PK id INT|FK acct_id INT'])
+			w.set_query_builder_rules('pro_sql_builder', 'OR', [
+				simplegui.QueryRule{'env', '=', 'prod'},
+				simplegui.QueryRule{'fps', '>=', '120'},
+			])
+			assert w.get_query_builder_sql('pro_sql_builder').contains('SELECT * FROM telemetry WHERE')
+			w.set_schedule_events('pro_schedule', [
+				simplegui.ScheduleEvent{'Metal 3 Sprint', 0, 9.0, 2.0, '#00F5D4'},
+				simplegui.ScheduleEvent{'QA Signoff', 1, 12.0, 2.0, '#10B981'},
+			])
+			w.set_pivot_table_values('pro_pivot_bi', [
+				[18.0, 20.0, 22.0, 26.0],
+				[11.0, 13.0, 15.0, 18.0],
+				[14.0, 16.0, 19.0, 23.0],
+				[6.0, 7.0, 8.0, 10.0],
+			])
+			w.set_carousel_index('pro_carousel', 1)
+			assert w.get_carousel_index('pro_carousel') == 1
+			w.set_rich_text_content('pro_richtext', '# Interactive Verification Passed\nAll 24 live AppKit controls mutated & verified.')
+			assert w.get_rich_text_content('pro_richtext').contains('Interactive Verification Passed')
+			w.set_multi_select_items('pro_multiselect', ['macOS Sequoia', 'Metal 3', 'WebKit', 'MapKit'])
+			assert w.get_multi_select_items('pro_multiselect').len == 4
+			w.set_file_upload_progress('pro_uploads', 2, 100.0)
+			assert w.get_file_upload_count('pro_uploads') == 3
+			println('LIVE_UI_INTERACTIVE_VERIFICATION_OK')
+		})
+	}
 	for i := 0; i < args.len - 1; i++ {
 		if args[i] == '--capture-dir' {
 			out_dir := args[i + 1]
 			win.after(400, fn (mut w simplegui.SimpleWindow) {
 				w.step_atmosphere_phase(1.2)
 			})
-			win.after(950, fn [out_dir] (mut w simplegui.SimpleWindow) {
+			win.after(950, fn [out_dir, is_page_2] (mut w simplegui.SimpleWindow) {
 				w.step_atmosphere_phase(1.2)
-				w.save_screenshot('${out_dir}/every_macos_control_demo.png')
+				fname := if is_page_2 {
+					'every_macos_control_demo_rows4_7.png'
+				} else {
+					'every_macos_control_demo.png'
+				}
+				w.save_screenshot('${out_dir}/${fname}')
 			})
 			win.after(1500, fn (mut w simplegui.SimpleWindow) {
 				exit(0)

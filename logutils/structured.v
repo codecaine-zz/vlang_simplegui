@@ -98,15 +98,16 @@ pub const default_secret_keys = ['password', 'passwd', 'secret', 'token', 'api_k
 	'authorization', 'auth', 'cookie', 'session', 'private_key', 'access_token', 'refresh_token']
 
 // redact_fields returns a copy with values of sensitive keys (case-insensitive,
-// substring match against `secret_keys`) replaced by "[REDACTED]".
+// matching exact key names or token segments against `secret_keys`) replaced by "[REDACTED]".
 pub fn redact_fields(fields map[string]string, secret_keys []string) map[string]string {
 	lower_secrets := secret_keys.map(it.to_lower()).filter(it.len > 0)
 	mut out := map[string]string{}
 	for k, v in fields {
 		lk := k.to_lower()
+		tokens := lk.replace('-', '_').replace('.', '_').split('_')
 		mut hidden := false
 		for s in lower_secrets {
-			if lk.contains(s) {
+			if lk == s || s in tokens || (s.contains('_') && lk.contains(s)) {
 				hidden = true
 				break
 			}

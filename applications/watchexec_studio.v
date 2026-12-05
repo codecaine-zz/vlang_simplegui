@@ -124,7 +124,6 @@ fn main() {
 	println('Starting SimpleGUI - Watchexec Studio Pro (Reactive Build & Watch Workstation)...')
 
 	mut win := simplegui.new_simple_window('SimpleGUI - Watchexec Studio Pro', 1140, 940)
-	win.set_fullscreen(true)
 	win.restore_saved_theme()
 	win.set_spacing(8)
 	win.set_padding(14)

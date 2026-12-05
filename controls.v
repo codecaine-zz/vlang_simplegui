@@ -100,6 +100,7 @@ fn (win &SimpleWindow) auto_name(kind string) string {
 fn (win &SimpleWindow) upsert_control(name string, kind string, label string, value string, checked bool, number int) {
 	idx := win.find_control(name)
 	mut entry := ControlEntry{
+		win:             unsafe { &SimpleWindow(win) }
 		name:            name
 		kind:            kind
 		label:           label
@@ -117,6 +118,7 @@ fn (win &SimpleWindow) upsert_control(name string, kind string, label string, va
 		w.last_control = name
 		if idx >= 0 {
 			entry = w.controls[idx]
+			entry.win = w
 			entry.kind = kind
 			entry.label = label
 			entry.value = value
@@ -5115,7 +5117,7 @@ pub fn (win &SimpleWindow) get_date_range_start(name string) string {
 	if win.window_info != unsafe { nil } {
 		res := C.window_get_date_range_start(win.window_info, name.str)
 		if res != unsafe { nil } {
-			return unsafe { cstring_to_vstring(res) }
+			return consume_c_str(&u8(res))
 		}
 	}
 	idx := win.find_control(name)
@@ -5130,7 +5132,7 @@ pub fn (win &SimpleWindow) get_date_range_end(name string) string {
 	if win.window_info != unsafe { nil } {
 		res := C.window_get_date_range_end(win.window_info, name.str)
 		if res != unsafe { nil } {
-			return unsafe { cstring_to_vstring(res) }
+			return consume_c_str(&u8(res))
 		}
 	}
 	idx := win.find_control(name)
@@ -5538,18 +5540,18 @@ pub fn (win &SimpleWindow) add_activity_heatmap(name string, title string, weeks
 		w.upsert_control(real_name, 'activity_heatmap', title, '', false, weeks)
 	}
 	if win.window_info != unsafe { nil } {
-		mut flat := []int{cap: 7 * weeks}
+		mut flat := []i32{cap: 7 * weeks}
 		for r in 0 .. 7 {
 			for c in 0 .. weeks {
 				if r < matrix.len && c < matrix[r].len {
-					flat << matrix[r][c]
+					flat << i32(matrix[r][c])
 				} else {
-					flat << 0
+					flat << i32(0)
 				}
 			}
 		}
 		C.window_add_activity_heatmap_control(win.window_info, real_name.str, title.str, weeks,
-			flat.data, 7, weeks)
+			unsafe { &int(flat.data) }, 7, weeks)
 	}
 	return win
 }
@@ -5661,16 +5663,16 @@ pub fn (win &SimpleWindow) add_nav_rail(name string, items []SidebarItem) &Simpl
 		mut c_titles := []&u8{cap: items.len}
 		mut c_icons := []&u8{cap: items.len}
 		mut c_badges := []&u8{cap: items.len}
-		mut is_acts := []int{cap: items.len}
+		mut is_acts := []i32{cap: items.len}
 		for it in items {
 			c_ids << it.id.str
 			c_titles << it.title.str
 			c_icons << it.icon.str
 			c_badges << it.badge.str
-			is_acts << if it.is_active { 1 } else { 0 }
+			is_acts << if it.is_active { i32(1) } else { i32(0) }
 		}
 		C.window_add_nav_rail_control(win.window_info, real_name.str, c_ids.data, c_titles.data,
-			c_icons.data, c_badges.data, is_acts.data, items.len)
+			c_icons.data, c_badges.data, unsafe { &int(is_acts.data) }, items.len)
 	}
 	return win
 }
@@ -8953,4 +8955,1708 @@ pub fn (win &SimpleWindow) get_color_wheel_hex(name string) string {
 		return win.controls[idx].value
 	}
 	return '#00F5D4'
+}
+
+// ============================================================================
+// 24 New Missing Controls (Sections 46–69) + 6 Form Row Builders
+// ============================================================================
+
+// ── 46. Interactive Before / After Image Compare Slider ──────────────────────
+
+// add_image_compare_slider adds a before/after split curtain comparison slider control.
+pub fn (win &SimpleWindow) add_image_compare_slider(name string, left_title string, right_title string, split_pct f64, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('image_compare_slider')
+	}
+	clamped := if split_pct < 0.0 {
+		0.0
+	} else if split_pct > 100.0 {
+		100.0
+	} else {
+		split_pct
+	}
+	h := if height > 60 { height } else { 140 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'image_compare_slider', '${left_title}|${right_title}',
+			'${clamped:.1f}', false, int(clamped))
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_add_image_compare_slider_control(win.window_info, real_name.str, left_title.str,
+			right_title.str, clamped, h)
+	}
+	return win
+}
+
+// image_compare_slider adds an auto-named before/after split comparison slider control.
+pub fn (win &SimpleWindow) image_compare_slider(left_title string, right_title string, split_pct f64, height int) &SimpleWindow {
+	return win.add_image_compare_slider('', left_title, right_title, split_pct, height)
+}
+
+// set_image_compare_split sets the split percentage (0..100) on an image_compare_slider control.
+pub fn (win &SimpleWindow) set_image_compare_split(name string, split_pct f64) &SimpleWindow {
+	clamped := if split_pct < 0.0 {
+		0.0
+	} else if split_pct > 100.0 {
+		100.0
+	} else {
+		split_pct
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = '${clamped:.1f}'
+			entry.number = int(clamped)
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_image_compare_split(win.window_info, name.str, clamped)
+	}
+	return win
+}
+
+// get_image_compare_split returns the current split percentage (0..100) of an image_compare_slider control.
+pub fn (win &SimpleWindow) get_image_compare_split(name string) f64 {
+	if win.window_info != unsafe { nil } {
+		return C.window_get_image_compare_split(win.window_info, name.str)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].value.f64()
+	}
+	return 50.0
+}
+
+// ── 47. Vector QR Code & Barcode Generator Card ──────────────────────────────
+
+// add_qr_code adds a deterministic vector QR matrix & barcode generator card control.
+pub fn (win &SimpleWindow) add_qr_code(name string, payload string, label string, size int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('qr_code')
+	}
+	pay := if payload != '' { payload } else { 'https://vlang.io' }
+	sz := if size > 80 { size } else { 150 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'qr_code', label, pay, false, sz)
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_add_qr_code_control(win.window_info, real_name.str, pay.str, label.str,
+			sz)
+	}
+	return win
+}
+
+// qr_code adds an auto-named vector QR code card control.
+pub fn (win &SimpleWindow) qr_code(payload string, label string, size int) &SimpleWindow {
+	return win.add_qr_code('', payload, label, size)
+}
+
+// set_qr_code_payload updates the encoded payload and caption label on a qr_code control.
+pub fn (win &SimpleWindow) set_qr_code_payload(name string, payload string, label string) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = payload
+			entry.label = label
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_qr_code_payload(win.window_info, name.str, payload.str, label.str)
+	}
+	return win
+}
+
+// get_qr_code_payload returns the encoded payload string of a qr_code control.
+pub fn (win &SimpleWindow) get_qr_code_payload(name string) string {
+	if win.window_info != unsafe { nil } {
+		res := C.window_get_qr_code_payload(win.window_info, name.str)
+		if res != unsafe { nil } {
+			return consume_c_str(&u8(res))
+		}
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].value
+	}
+	return ''
+}
+
+// ── 48. Rich Text / WYSIWYG Document Editor with Formatting Toolbar ──────────
+
+// add_rich_text_editor adds a rich text / WYSIWYG document editor with formatting toolbar and live word count.
+pub fn (win &SimpleWindow) add_rich_text_editor(name string, title string, content string, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('rich_text_editor')
+	}
+	h := if height > 80 { height } else { 150 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'rich_text_editor', title, content, false, h)
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_add_rich_text_editor_control(win.window_info, real_name.str, title.str,
+			content.str, h)
+	}
+	return win
+}
+
+// rich_text_editor adds an auto-named rich text editor control.
+pub fn (win &SimpleWindow) rich_text_editor(title string, content string, height int) &SimpleWindow {
+	return win.add_rich_text_editor('', title, content, height)
+}
+
+// set_rich_text_content updates the document body text in a rich_text_editor control.
+pub fn (win &SimpleWindow) set_rich_text_content(name string, content string) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = content
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_rich_text_content(win.window_info, name.str, content.str)
+	}
+	return win
+}
+
+// get_rich_text_content returns the current document body text from a rich_text_editor control.
+pub fn (win &SimpleWindow) get_rich_text_content(name string) string {
+	if win.window_info != unsafe { nil } {
+		res := C.window_get_rich_text_content(win.window_info, name.str)
+		if res != unsafe { nil } {
+			return consume_c_str(&u8(res))
+		}
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].value
+	}
+	return ''
+}
+
+// ── 49. Multi-Select Checkable Tag Box ───────────────────────────────────────
+
+// add_multi_select adds a multi-select checkable tag box control with Select All / Clear actions.
+pub fn (win &SimpleWindow) add_multi_select(name string, placeholder string, options []string, selected []string) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('multi_select')
+	}
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'multi_select', placeholder, selected.join(','), false,
+			selected.len)
+	}
+	if win.window_info != unsafe { nil } {
+		mut c_opts := []&u8{cap: options.len}
+		for o in options {
+			c_opts << o.str
+		}
+		mut c_sel := []&u8{cap: selected.len}
+		for s in selected {
+			c_sel << s.str
+		}
+		C.window_add_multi_select_control(win.window_info, real_name.str, placeholder.str,
+			c_opts.data, options.len, c_sel.data, selected.len)
+	}
+	return win
+}
+
+// multi_select adds an auto-named multi-select checkable tag box control.
+pub fn (win &SimpleWindow) multi_select(placeholder string, options []string, selected []string) &SimpleWindow {
+	return win.add_multi_select('', placeholder, options, selected)
+}
+
+// set_multi_select_items updates the selected items in a multi_select control.
+pub fn (win &SimpleWindow) set_multi_select_items(name string, selected []string) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = selected.join(',')
+			entry.number = selected.len
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		mut c_sel := []&u8{cap: selected.len}
+		for s in selected {
+			c_sel << s.str
+		}
+		C.window_set_multi_select_items(win.window_info, name.str, c_sel.data, selected.len)
+	}
+	return win
+}
+
+// get_multi_select_items returns the currently selected items in a multi_select control as a slice of strings.
+pub fn (win &SimpleWindow) get_multi_select_items(name string) []string {
+	mut raw := ''
+	if win.window_info != unsafe { nil } {
+		res := C.window_get_multi_select_items(win.window_info, name.str)
+		if res != unsafe { nil } {
+			raw = consume_c_str(&u8(res))
+		}
+	}
+	if raw == '' {
+		idx := win.find_control(name)
+		if idx >= 0 {
+			raw = win.controls[idx].value
+		}
+	}
+	if raw.trim_space() == '' {
+		return []string{}
+	}
+	parts := raw.split(',')
+	mut out := []string{cap: parts.len}
+	for p in parts {
+		t := p.trim_space()
+		if t != '' {
+			out << t
+		}
+	}
+	return out
+}
+
+// ── 50. Multi-File Upload Queue & Progress Manager ───────────────────────────
+
+// add_file_upload_list adds a multi-file upload queue card with per-file progress bars and status badges.
+pub fn (win &SimpleWindow) add_file_upload_list(name string, title string, filenames []string, sizes []string, progresses []f64, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('file_upload_list')
+	}
+	cnt := filenames.len
+	h := if height > 80 { height } else { 150 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'file_upload_list', title, filenames.join(','), false,
+			cnt)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_files := []&u8{cap: cnt}
+		mut c_progs := []i32{cap: cnt}
+		for i in 0 .. cnt {
+			c_files << filenames[i].str
+			p := if i < progresses.len { int(progresses[i]) } else { 0 }
+			c_progs << i32(p)
+		}
+		C.window_add_file_upload_list_control(win.window_info, real_name.str, title.str,
+			c_files.data, unsafe { &int(c_progs.data) }, cnt, h)
+	}
+	return win
+}
+
+// file_upload_list adds an auto-named multi-file upload queue control.
+pub fn (win &SimpleWindow) file_upload_list(title string, filenames []string, sizes []string, progresses []f64, height int) &SimpleWindow {
+	return win.add_file_upload_list('', title, filenames, sizes, progresses, height)
+}
+
+// set_file_upload_progress updates the completion percentage (0..100) for a file row in a file_upload_list control.
+pub fn (win &SimpleWindow) set_file_upload_progress(name string, file_index int, progress_pct f64) &SimpleWindow {
+	if win.window_info != unsafe { nil } {
+		C.window_set_file_upload_progress(win.window_info, name.str, file_index, int(progress_pct))
+	}
+	return win
+}
+
+// get_file_upload_count returns the number of files in a file_upload_list control.
+pub fn (win &SimpleWindow) get_file_upload_count(name string) int {
+	if win.window_info != unsafe { nil } {
+		return C.window_get_file_upload_count(win.window_info, name.str)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].number
+	}
+	return 0
+}
+
+// ── 51. 3D Coverflow / Card Carousel Deck ────────────────────────────────────
+
+// add_carousel adds a 3D perspective card carousel deck with navigation arrows and indicator dots.
+pub fn (win &SimpleWindow) add_carousel(name string, titles []string, subtitles []string, accents []string, active_idx int, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('carousel')
+	}
+	cnt := titles.len
+	clamped := if cnt > 0 && active_idx >= 0 && active_idx < cnt { active_idx } else { 0 }
+	h := if height > 90 { height } else { 155 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'carousel', titles.join(','), clamped.str(), false,
+			clamped)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_titles := []&u8{cap: cnt}
+		mut c_subs := []&u8{cap: cnt}
+		mut c_accs := []&u8{cap: cnt}
+		for i in 0 .. cnt {
+			c_titles << titles[i].str
+			sub := if i < subtitles.len { subtitles[i] } else { '' }
+			c_subs << sub.str
+			acc := if i < accents.len { accents[i] } else { '#6366f1' }
+			c_accs << acc.str
+		}
+		C.window_add_carousel_control(win.window_info, real_name.str, c_titles.data, c_subs.data,
+			c_accs.data, cnt, clamped, h)
+	}
+	return win
+}
+
+// carousel adds an auto-named 3D perspective card carousel control.
+pub fn (win &SimpleWindow) carousel(titles []string, subtitles []string, accents []string, active_idx int, height int) &SimpleWindow {
+	return win.add_carousel('', titles, subtitles, accents, active_idx, height)
+}
+
+// set_carousel_index sets the active slide index (0-based) on a carousel control.
+pub fn (win &SimpleWindow) set_carousel_index(name string, active_idx int) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = active_idx.str()
+			entry.number = active_idx
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_carousel_index(win.window_info, name.str, active_idx)
+	}
+	return win
+}
+
+// get_carousel_index returns the active slide index (0-based) of a carousel control.
+pub fn (win &SimpleWindow) get_carousel_index(name string) int {
+	if win.window_info != unsafe { nil } {
+		return C.window_get_carousel_index(win.window_info, name.str)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].number
+	}
+	return 0
+}
+
+// ── 52. Hierarchical Squarified Treemap Chart ────────────────────────────────
+
+// add_treemap_chart adds a hierarchical squarified treemap chart control.
+pub fn (win &SimpleWindow) add_treemap_chart(name string, title string, labels []string, values []f64, colors []string, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('treemap_chart')
+	}
+	cnt := if labels.len < values.len { labels.len } else { values.len }
+	first_lbl := if cnt > 0 { labels[0] } else { '' }
+	h := if height > 80 { height } else { 155 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'treemap_chart', title, first_lbl, false, cnt)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_lbls := []&u8{cap: cnt}
+		mut c_cols := []&u8{cap: cnt}
+		for i in 0 .. cnt {
+			c_lbls << labels[i].str
+			col := if i < colors.len { colors[i] } else { '#3b82f6' }
+			c_cols << col.str
+		}
+		C.window_add_treemap_chart_control(win.window_info, real_name.str, title.str,
+			c_lbls.data, values.data, c_cols.data, cnt, h)
+	}
+	return win
+}
+
+// treemap_chart adds an auto-named squarified treemap chart control.
+pub fn (win &SimpleWindow) treemap_chart(title string, labels []string, values []f64, colors []string, height int) &SimpleWindow {
+	return win.add_treemap_chart('', title, labels, values, colors, height)
+}
+
+// set_treemap_chart_data updates the labels and values of a treemap_chart control.
+pub fn (win &SimpleWindow) set_treemap_chart_data(name string, labels []string, values []f64) &SimpleWindow {
+	cnt := if labels.len < values.len { labels.len } else { values.len }
+	idx := win.find_control(name)
+	if idx >= 0 && cnt > 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = labels[0]
+			entry.number = cnt
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_lbls := []&u8{cap: cnt}
+		for i in 0 .. cnt {
+			c_lbls << labels[i].str
+		}
+		C.window_set_treemap_chart_data(win.window_info, name.str, c_lbls.data, values.data,
+			cnt)
+	}
+	return win
+}
+
+// get_treemap_selected returns the label of the currently selected tile in a treemap_chart control.
+pub fn (win &SimpleWindow) get_treemap_selected(name string) string {
+	idx := win.find_control(name)
+	if idx >= 0 && win.controls[idx].value != '' {
+		return win.controls[idx].value
+	}
+	if win.window_info != unsafe { nil } {
+		sel := C.window_get_treemap_selected(win.window_info, name.str)
+		return sel.str()
+	}
+	return ''
+}
+
+// ── 53. Statistical Box & Whisker / Violin Plot Chart ────────────────────────
+
+// BoxPlotSeries represents a single 5-number summary distribution in a BoxPlotChart.
+pub struct BoxPlotSeries {
+pub:
+	label  string
+	min    f64
+	q1     f64
+	median f64
+	q3     f64
+	max    f64
+}
+
+// add_box_plot_chart adds a statistical 5-number summary box & whisker + violin density plot chart.
+pub fn (win &SimpleWindow) add_box_plot_chart(name string, title string, series []BoxPlotSeries, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('box_plot_chart')
+	}
+	cnt := series.len
+	h := if height > 80 { height } else { 155 }
+	mut meds := []string{cap: cnt}
+	for s in series {
+		meds << '${s.median:.1f}'
+	}
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'box_plot_chart', title, meds.join(','), false, cnt)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_lbls := []&u8{cap: cnt}
+		mut c_mins := []f64{cap: cnt}
+		mut c_q1s := []f64{cap: cnt}
+		mut c_meds := []f64{cap: cnt}
+		mut c_q3s := []f64{cap: cnt}
+		mut c_maxs := []f64{cap: cnt}
+		for s in series {
+			c_lbls << s.label.str
+			c_mins << s.min
+			c_q1s << s.q1
+			c_meds << s.median
+			c_q3s << s.q3
+			c_maxs << s.max
+		}
+		C.window_add_box_plot_chart_control(win.window_info, real_name.str, title.str,
+			c_lbls.data, c_mins.data, c_q1s.data, c_meds.data, c_q3s.data, c_maxs.data,
+			cnt, h)
+	}
+	return win
+}
+
+// box_plot_chart adds an auto-named statistical box & whisker plot chart control.
+pub fn (win &SimpleWindow) box_plot_chart(title string, series []BoxPlotSeries, height int) &SimpleWindow {
+	return win.add_box_plot_chart('', title, series, height)
+}
+
+// set_box_plot_medians updates the median values of a box_plot_chart control.
+pub fn (win &SimpleWindow) set_box_plot_medians(name string, medians []f64) &SimpleWindow {
+	mut meds := []string{cap: medians.len}
+	for m in medians {
+		meds << '${m:.1f}'
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = meds.join(',')
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } && medians.len > 0 {
+		C.window_set_box_plot_medians(win.window_info, name.str, medians.data, medians.len)
+	}
+	return win
+}
+
+// ── 54. 4-Quadrant Magic Matrix / Bubble Scatter Plot ────────────────────────
+
+// QuadrantPoint represents a plotted entity bubble in a 4-Quadrant Magic Matrix chart.
+pub struct QuadrantPoint {
+pub:
+	label  string
+	x_pct  f64
+	y_pct  f64
+	radius f64    = 9.0
+	color  string = '#38bdf8'
+}
+
+// add_quadrant_chart adds a 4-quadrant magic matrix / bubble scatter plot control.
+pub fn (win &SimpleWindow) add_quadrant_chart(name string, title string, x_axis string, y_axis string, points []QuadrantPoint, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('quadrant_chart')
+	}
+	cnt := points.len
+	h := if height > 90 { height } else { 170 }
+	mut lbls := []string{cap: cnt}
+	for p in points {
+		lbls << p.label
+	}
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'quadrant_chart', title, lbls.join(','), false, cnt)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_lbls := []&u8{cap: cnt}
+		mut c_xs := []f64{cap: cnt}
+		mut c_ys := []f64{cap: cnt}
+		for p in points {
+			c_lbls << p.label.str
+			c_xs << p.x_pct
+			c_ys << p.y_pct
+		}
+		C.window_add_quadrant_chart_control(win.window_info, real_name.str, title.str,
+			x_axis.str, y_axis.str, c_lbls.data, c_xs.data, c_ys.data, cnt, h)
+	}
+	return win
+}
+
+// quadrant_chart adds an auto-named 4-quadrant magic matrix chart control.
+pub fn (win &SimpleWindow) quadrant_chart(title string, x_axis string, y_axis string, points []QuadrantPoint, height int) &SimpleWindow {
+	return win.add_quadrant_chart('', title, x_axis, y_axis, points, height)
+}
+
+// set_quadrant_chart_points updates the (x_pct, y_pct) coordinates of points in a quadrant_chart control.
+pub fn (win &SimpleWindow) set_quadrant_chart_points(name string, x_pcts []f64, y_pcts []f64) &SimpleWindow {
+	cnt := if x_pcts.len < y_pcts.len { x_pcts.len } else { y_pcts.len }
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		C.window_set_quadrant_chart_points(win.window_info, name.str, x_pcts.data, y_pcts.data,
+			cnt)
+	}
+	return win
+}
+
+// ── 55. CPU / GPU Profiler Flame Graph ───────────────────────────────────────
+
+// FlameSpan represents a call-stack frame bar in a profiler FlameGraph.
+pub struct FlameSpan {
+pub:
+	label     string
+	level     int
+	start_pct f64
+	width_pct f64
+	color     string = '#f97316'
+}
+
+// add_flame_graph adds a hierarchical CPU/GPU call-stack profiler flame graph control.
+pub fn (win &SimpleWindow) add_flame_graph(name string, title string, spans []FlameSpan, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('flame_graph')
+	}
+	cnt := spans.len
+	first_lbl := if cnt > 0 { spans[0].label } else { 'root()' }
+	h := if height > 80 { height } else { 155 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'flame_graph', title, first_lbl, false, cnt)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_lbls := []&u8{cap: cnt}
+		mut c_lvls := []i32{cap: cnt}
+		mut c_widths := []f64{cap: cnt}
+		for s in spans {
+			c_lbls << s.label.str
+			c_lvls << i32(s.level)
+			c_widths << s.width_pct
+		}
+		C.window_add_flame_graph_control(win.window_info, real_name.str, title.str, c_lbls.data,
+			c_widths.data, unsafe { &int(c_lvls.data) }, cnt, h)
+	}
+	return win
+}
+
+// flame_graph adds an auto-named profiler flame graph control.
+pub fn (win &SimpleWindow) flame_graph(title string, spans []FlameSpan, height int) &SimpleWindow {
+	return win.add_flame_graph('', title, spans, height)
+}
+
+// set_flame_graph_selected selects/zooms a frame by label in a flame_graph control.
+pub fn (win &SimpleWindow) set_flame_graph_selected(name string, frame_label string) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = frame_label
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_flame_graph_selected(win.window_info, name.str, 0)
+	}
+	return win
+}
+
+// get_flame_graph_selected returns the currently selected frame label in a flame_graph control.
+pub fn (win &SimpleWindow) get_flame_graph_selected(name string) string {
+	idx := win.find_control(name)
+	if idx >= 0 && win.controls[idx].value != '' {
+		return win.controls[idx].value
+	}
+	if win.window_info != unsafe { nil } {
+		sel := C.window_get_flame_graph_selected(win.window_info, name.str)
+		return sel.str()
+	}
+	return ''
+}
+
+// ── 56. Non-Linear Video / Animation Keyframe Timeline Scrubber ──────────────
+
+// add_video_timeline adds a multi-track non-linear video & keyframe timeline scrubber with SMPTE timecode.
+pub fn (win &SimpleWindow) add_video_timeline(name string, title string, tracks []string, playhead_pct f64, duration_sec f64, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('video_timeline')
+	}
+	clamped := if playhead_pct < 0.0 {
+		0.0
+	} else if playhead_pct > 100.0 {
+		100.0
+	} else {
+		playhead_pct
+	}
+	h := if height > 80 { height } else { 150 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'video_timeline', title, '${clamped:.1f}', false,
+			int(clamped))
+	}
+	if win.window_info != unsafe { nil } {
+		mut c_trks := []&u8{cap: tracks.len}
+		for t in tracks {
+			c_trks << t.str
+		}
+		C.window_add_video_timeline_control(win.window_info, real_name.str, title.str,
+			duration_sec, clamped, c_trks.data, tracks.len, h)
+	}
+	return win
+}
+
+// video_timeline adds an auto-named multi-track video/animation keyframe timeline control.
+pub fn (win &SimpleWindow) video_timeline(title string, tracks []string, playhead_pct f64, duration_sec f64, height int) &SimpleWindow {
+	return win.add_video_timeline('', title, tracks, playhead_pct, duration_sec, height)
+}
+
+// set_video_timeline_playhead sets the playhead position percentage (0..100) on a video_timeline control.
+pub fn (win &SimpleWindow) set_video_timeline_playhead(name string, playhead_pct f64) &SimpleWindow {
+	clamped := if playhead_pct < 0.0 {
+		0.0
+	} else if playhead_pct > 100.0 {
+		100.0
+	} else {
+		playhead_pct
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = '${clamped:.1f}'
+			entry.number = int(clamped)
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_video_timeline_playhead(win.window_info, name.str, clamped)
+	}
+	return win
+}
+
+// get_video_timeline_playhead returns the current playhead percentage (0..100) of a video_timeline control.
+pub fn (win &SimpleWindow) get_video_timeline_playhead(name string) f64 {
+	if win.window_info != unsafe { nil } {
+		return C.window_get_video_timeline_playhead(win.window_info, name.str)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].value.f64()
+	}
+	return 0.0
+}
+
+// ── 57. Cubic Bezier Easing & Color Grading Curve Editor ─────────────────────
+
+// add_curve_editor adds a cubic bezier easing & LUT color grading curve editor control.
+pub fn (win &SimpleWindow) add_curve_editor(name string, title string, x1 f64, y1 f64, x2 f64, y2 f64, size int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('curve_editor')
+	}
+	css := 'cubic-bezier(${x1:.2f}, ${y1:.2f}, ${x2:.2f}, ${y2:.2f})'
+	sz := if size > 100 { size } else { 165 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'curve_editor', title, css, false, sz)
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_add_curve_editor_control(win.window_info, real_name.str, title.str, x1,
+			y1, x2, y2, sz)
+	}
+	return win
+}
+
+// curve_editor adds an auto-named cubic bezier curve editor control.
+pub fn (win &SimpleWindow) curve_editor(title string, x1 f64, y1 f64, x2 f64, y2 f64, size int) &SimpleWindow {
+	return win.add_curve_editor('', title, x1, y1, x2, y2, size)
+}
+
+// set_curve_editor_points updates the P1(x1,y1) and P2(x2,y2) control handles on a curve_editor control.
+pub fn (win &SimpleWindow) set_curve_editor_points(name string, x1 f64, y1 f64, x2 f64, y2 f64) &SimpleWindow {
+	css := 'cubic-bezier(${x1:.2f}, ${y1:.2f}, ${x2:.2f}, ${y2:.2f})'
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = css
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_curve_editor_points(win.window_info, name.str, x1, y1, x2, y2)
+	}
+	return win
+}
+
+// get_curve_editor_css returns the formatted `cubic-bezier(x1, y1, x2, y2)` string of a curve_editor control.
+pub fn (win &SimpleWindow) get_curve_editor_css(name string) string {
+	if win.window_info != unsafe { nil } {
+		res := C.window_get_curve_editor_css(win.window_info, name.str)
+		if res != unsafe { nil } {
+			return consume_c_str(&u8(res))
+		}
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].value
+	}
+	return 'cubic-bezier(0.25, 0.10, 0.25, 1.00)'
+}
+
+// ── 58. Studio DAW Audio Mixer Console Channel Strip Bank ────────────────────
+
+// add_mixer_channel_strip adds a multi-channel studio DAW audio mixer console with faders, pan pots, Mute/Solo buttons, and LED meters.
+pub fn (win &SimpleWindow) add_mixer_channel_strip(name string, title string, channels []string, fader_pcts []f64, pan_vals []f64, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('mixer_channel_strip')
+	}
+	cnt := channels.len
+	h := if height > 100 { height } else { 175 }
+	mut f_strs := []string{cap: cnt}
+	for i in 0 .. cnt {
+		v := if i < fader_pcts.len { fader_pcts[i] } else { 75.0 }
+		f_strs << '${v:.1f}'
+	}
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'mixer_channel_strip', title, f_strs.join(','), false,
+			cnt)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_chans := []&u8{cap: cnt}
+		mut c_faders := []f64{cap: cnt}
+		for i in 0 .. cnt {
+			c_chans << channels[i].str
+			c_faders << if i < fader_pcts.len { fader_pcts[i] } else { 75.0 }
+		}
+		C.window_add_mixer_channel_strip_control(win.window_info, real_name.str, title.str,
+			c_chans.data, c_faders.data, cnt, h)
+	}
+	return win
+}
+
+// mixer_channel_strip adds an auto-named studio DAW audio mixer channel strip bank control.
+pub fn (win &SimpleWindow) mixer_channel_strip(title string, channels []string, fader_pcts []f64, pan_vals []f64, height int) &SimpleWindow {
+	return win.add_mixer_channel_strip('', title, channels, fader_pcts, pan_vals, height)
+}
+
+// set_mixer_channel_levels updates the fader levels (0..100%) on a mixer_channel_strip control.
+pub fn (win &SimpleWindow) set_mixer_channel_levels(name string, fader_pcts []f64) &SimpleWindow {
+	mut f_strs := []string{cap: fader_pcts.len}
+	for v in fader_pcts {
+		f_strs << '${v:.1f}'
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = f_strs.join(',')
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } && fader_pcts.len > 0 {
+		C.window_set_mixer_channel_levels(win.window_info, name.str, fader_pcts.data,
+			fader_pcts.len)
+	}
+	return win
+}
+
+// get_mixer_channel_level returns the fader level (0..100%) of a specific channel in a mixer_channel_strip control.
+pub fn (win &SimpleWindow) get_mixer_channel_level(name string, channel_idx int) f64 {
+	if win.window_info != unsafe { nil } {
+		return C.window_get_mixer_channel_level(win.window_info, name.str, channel_idx)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		parts := win.controls[idx].value.split(',')
+		if channel_idx >= 0 && channel_idx < parts.len {
+			return parts[channel_idx].f64()
+		}
+	}
+	return 75.0
+}
+
+// ── 59. Waterfall FFT Audio Spectrogram & RF Spectrum Analyzer ───────────────
+
+// add_spectrogram adds a real-time waterfall FFT spectrogram & RF spectrum analyzer control.
+pub fn (win &SimpleWindow) add_spectrogram(name string, title string, palette string, center_freq_hz f64, bandwidth_hz f64, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('spectrogram')
+	}
+	pal := if palette != '' { palette } else { 'magma' }
+	h := if height > 80 { height } else { 150 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'spectrogram', title, '${center_freq_hz:.1f}', false,
+			int(center_freq_hz))
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_add_spectrogram_control(win.window_info, real_name.str, title.str, pal.str,
+			center_freq_hz, h)
+	}
+	return win
+}
+
+// spectrogram adds an auto-named waterfall FFT spectrogram control.
+pub fn (win &SimpleWindow) spectrogram(title string, palette string, center_freq_hz f64, bandwidth_hz f64, height int) &SimpleWindow {
+	return win.add_spectrogram('', title, palette, center_freq_hz, bandwidth_hz, height)
+}
+
+// set_spectrogram_params updates the palette, center frequency, and bandwidth on a spectrogram control.
+pub fn (win &SimpleWindow) set_spectrogram_params(name string, palette string, center_freq_hz f64, bandwidth_hz f64) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = '${center_freq_hz:.1f}'
+			entry.number = int(center_freq_hz)
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_spectrogram_params(win.window_info, name.str, palette.str, center_freq_hz)
+	}
+	return win
+}
+
+// get_spectrogram_peak_freq returns the peak frequency in Hz of a spectrogram control.
+pub fn (win &SimpleWindow) get_spectrogram_peak_freq(name string) f64 {
+	if win.window_info != unsafe { nil } {
+		return C.window_get_spectrogram_peak_freq(win.window_info, name.str)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].value.f64()
+	}
+	return 1000.0
+}
+
+// ── 60. Avionics Artificial Horizon / Attitude Indicator (NavBall / ADI) ─────
+
+// add_attitude_indicator adds an avionics artificial horizon / 3D NavBall attitude indicator control.
+pub fn (win &SimpleWindow) add_attitude_indicator(name string, title string, pitch_deg f64, roll_deg f64, yaw_deg f64, altitude_ft f64, size int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('attitude_indicator')
+	}
+	sz := if size > 110 { size } else { 175 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'attitude_indicator', title, '${pitch_deg:.1f},${roll_deg:.1f},${yaw_deg:.1f},${altitude_ft:.0f}',
+			false, int(pitch_deg))
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_add_attitude_indicator_control(win.window_info, real_name.str, title.str,
+			pitch_deg, roll_deg, yaw_deg, sz)
+	}
+	return win
+}
+
+// attitude_indicator adds an auto-named avionics artificial horizon / attitude indicator control.
+pub fn (win &SimpleWindow) attitude_indicator(title string, pitch_deg f64, roll_deg f64, yaw_deg f64, altitude_ft f64, size int) &SimpleWindow {
+	return win.add_attitude_indicator('', title, pitch_deg, roll_deg, yaw_deg, altitude_ft,
+		size)
+}
+
+// set_attitude_telemetry updates the pitch, roll, yaw, and altitude on an attitude_indicator control.
+pub fn (win &SimpleWindow) set_attitude_telemetry(name string, pitch_deg f64, roll_deg f64, yaw_deg f64, altitude_ft f64) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = '${pitch_deg:.1f},${roll_deg:.1f},${yaw_deg:.1f},${altitude_ft:.0f}'
+			entry.number = int(pitch_deg)
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_attitude_telemetry(win.window_info, name.str, pitch_deg, roll_deg,
+			yaw_deg)
+	}
+	return win
+}
+
+// get_attitude_pitch_roll returns the current (pitch_deg, roll_deg) of an attitude_indicator control.
+pub fn (win &SimpleWindow) get_attitude_pitch_roll(name string) (f64, f64) {
+	if win.window_info != unsafe { nil } {
+		return C.window_get_attitude_pitch(win.window_info, name.str), C.window_get_attitude_roll(win.window_info,
+			name.str)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		parts := win.controls[idx].value.split(',')
+		if parts.len >= 2 {
+			return parts[0].f64(), parts[1].f64()
+		}
+	}
+	return 0.0, 0.0
+}
+
+// ── 61. Weekly Schedule Planner / Time-Blocking Calendar Grid ────────────────
+
+// ScheduleEvent represents a time-blocked event card in a weekly SchedulePlanner.
+pub struct ScheduleEvent {
+pub:
+	title      string
+	day_index  int
+	start_hour f64
+	duration_h f64
+	color      string = '#6366f1'
+}
+
+// add_schedule_planner adds a 7-day weekly time-blocking calendar planner grid control.
+pub fn (win &SimpleWindow) add_schedule_planner(name string, title string, events []ScheduleEvent, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('schedule_planner')
+	}
+	cnt := events.len
+	first_title := if cnt > 0 { events[0].title } else { 'Mon @ 09:00' }
+	h := if height > 90 { height } else { 175 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'schedule_planner', title, first_title, false, cnt)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut max_day := 4
+		for ev in events {
+			if ev.day_index > max_day {
+				max_day = ev.day_index
+			}
+		}
+		day_names := if max_day >= 5 || cnt > 5 {
+			['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+		} else {
+			['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+		}
+		mut c_days := []&u8{cap: day_names.len}
+		for d in day_names {
+			c_days << d.str
+		}
+		mut c_titles := []&u8{cap: cnt}
+		for ev in events {
+			c_titles << ev.title.str
+		}
+		C.window_add_schedule_planner_control(win.window_info, real_name.str, title.str,
+			c_days.data, day_names.len, c_titles.data, cnt, h)
+	}
+	return win
+}
+
+// schedule_planner adds an auto-named weekly schedule planner control.
+pub fn (win &SimpleWindow) schedule_planner(title string, events []ScheduleEvent, height int) &SimpleWindow {
+	return win.add_schedule_planner('', title, events, height)
+}
+
+// set_schedule_events updates the events in a schedule_planner control.
+pub fn (win &SimpleWindow) set_schedule_events(name string, events []ScheduleEvent) &SimpleWindow {
+	cnt := events.len
+	idx := win.find_control(name)
+	if idx >= 0 && cnt > 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = events[0].title
+			entry.number = cnt
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_titles := []&u8{cap: cnt}
+		for ev in events {
+			c_titles << ev.title.str
+		}
+		C.window_set_schedule_events(win.window_info, name.str, c_titles.data, cnt)
+	}
+	return win
+}
+
+// get_schedule_selected_slot returns the currently selected event or time slot in a schedule_planner control.
+pub fn (win &SimpleWindow) get_schedule_selected_slot(name string) string {
+	idx := win.find_control(name)
+	if idx >= 0 && win.controls[idx].value != '' {
+		return win.controls[idx].value
+	}
+	if win.window_info != unsafe { nil } {
+		sel := C.window_get_schedule_selected_slot(win.window_info, name.str)
+		return sel.str()
+	}
+	return ''
+}
+
+// ── 62. Interactive Radial Mind Map / Org Chart Canvas ───────────────────────
+
+// add_mind_map adds an interactive radial mind map / org chart canvas with curved bezier branches.
+pub fn (win &SimpleWindow) add_mind_map(name string, root_title string, branches []string, sub_items []string, colors []string, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('mind_map')
+	}
+	cnt := branches.len
+	h := if height > 90 { height } else { 170 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'mind_map', root_title, root_title, false, cnt)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_brs := []&u8{cap: cnt}
+		for i in 0 .. cnt {
+			c_brs << branches[i].str
+		}
+		C.window_add_mind_map_control(win.window_info, real_name.str, root_title.str,
+			c_brs.data, cnt, h)
+	}
+	return win
+}
+
+// mind_map adds an auto-named radial mind map control.
+pub fn (win &SimpleWindow) mind_map(root_title string, branches []string, sub_items []string, colors []string, height int) &SimpleWindow {
+	return win.add_mind_map('', root_title, branches, sub_items, colors, height)
+}
+
+// set_mind_map_root updates the central hub title and branch titles on a mind_map control.
+pub fn (win &SimpleWindow) set_mind_map_root(name string, root_title string, branches []string) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.label = root_title
+			entry.value = root_title
+			entry.number = branches.len
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } && branches.len > 0 {
+		mut c_brs := []&u8{cap: branches.len}
+		for b in branches {
+			c_brs << b.str
+		}
+		C.window_set_mind_map_root(win.window_info, name.str, root_title.str, c_brs.data,
+			branches.len)
+	}
+	return win
+}
+
+// get_mind_map_selected returns the title of the currently selected node in a mind_map control.
+pub fn (win &SimpleWindow) get_mind_map_selected(name string) string {
+	idx := win.find_control(name)
+	if idx >= 0 && win.controls[idx].value != '' {
+		return win.controls[idx].value
+	}
+	if win.window_info != unsafe { nil } {
+		sel := C.window_get_mind_map_selected(win.window_info, name.str)
+		return sel.str()
+	}
+	return ''
+}
+
+// ── 63. Entity-Relationship (ER) Database Schema Diagrammer ──────────────────
+
+// add_er_diagram adds an Entity-Relationship (ER) database schema diagrammer with crow's-foot foreign key links.
+// Each entry in `fields_spec` is a pipe-delimited list of columns (e.g. `'PK id INT|email TEXT|FK role_id INT'`).
+pub fn (win &SimpleWindow) add_er_diagram(name string, title string, table_names []string, fields_spec []string, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('er_diagram')
+	}
+	cnt := table_names.len
+	first_tbl := if cnt > 0 { table_names[0] } else { '' }
+	h := if height > 90 { height } else { 170 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'er_diagram', title, first_tbl, false, cnt)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_tbls := []&u8{cap: cnt}
+		mut c_flds := []&u8{cap: cnt}
+		for i in 0 .. cnt {
+			c_tbls << table_names[i].str
+			fld := if i < fields_spec.len { fields_spec[i] } else { 'PK id INT' }
+			c_flds << fld.str
+		}
+		C.window_add_er_diagram_control(win.window_info, real_name.str, title.str, c_tbls.data,
+			c_flds.data, cnt, h)
+	}
+	return win
+}
+
+// er_diagram adds an auto-named ER database schema diagrammer control.
+pub fn (win &SimpleWindow) er_diagram(title string, table_names []string, fields_spec []string, height int) &SimpleWindow {
+	return win.add_er_diagram('', title, table_names, fields_spec, height)
+}
+
+// set_er_diagram_tables updates the tables and field specs in an er_diagram control.
+pub fn (win &SimpleWindow) set_er_diagram_tables(name string, table_names []string, fields_spec []string) &SimpleWindow {
+	cnt := table_names.len
+	idx := win.find_control(name)
+	if idx >= 0 && cnt > 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = table_names[0]
+			entry.number = cnt
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_tbls := []&u8{cap: cnt}
+		mut c_flds := []&u8{cap: cnt}
+		for i in 0 .. cnt {
+			c_tbls << table_names[i].str
+			fld := if i < fields_spec.len { fields_spec[i] } else { 'PK id INT' }
+			c_flds << fld.str
+		}
+		C.window_set_er_diagram_tables(win.window_info, name.str, c_tbls.data, c_flds.data,
+			cnt)
+	}
+	return win
+}
+
+// get_er_diagram_selected returns the currently selected table name in an er_diagram control.
+pub fn (win &SimpleWindow) get_er_diagram_selected(name string) string {
+	idx := win.find_control(name)
+	if idx >= 0 && win.controls[idx].value != '' {
+		return win.controls[idx].value
+	}
+	if win.window_info != unsafe { nil } {
+		sel := C.window_get_er_diagram_selected(win.window_info, name.str)
+		return sel.str()
+	}
+	return ''
+}
+
+// ── 64. Visual SQL / Filter Rule Query Builder ───────────────────────────────
+
+// QueryRule represents a single filter condition row in a visual QueryBuilder.
+pub struct QueryRule {
+pub:
+	field string
+	op    string
+	value string
+}
+
+fn build_query_sql_v(logic_op string, rules []QueryRule) string {
+	lg := if logic_op.to_upper() == 'OR' { 'OR' } else { 'AND' }
+	mut parts := []string{cap: rules.len}
+	for r in rules {
+		parts << "${r.field} ${r.op} '${r.value}'"
+	}
+	return 'SELECT * FROM telemetry WHERE ' + parts.join(' ${lg} ')
+}
+
+// add_query_builder adds a visual AND/OR filter rule builder with live SQL WHERE preview.
+pub fn (win &SimpleWindow) add_query_builder(name string, logic_op string, rules []QueryRule, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('query_builder')
+	}
+	sql_str := build_query_sql_v(logic_op, rules)
+	h := if height > 80 { height } else { 155 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'query_builder', logic_op, sql_str, false, rules.len)
+	}
+	if win.window_info != unsafe { nil } && rules.len > 0 {
+		mut rule_strs := []string{cap: rules.len}
+		mut c_rules := []&u8{cap: rules.len}
+		for r in rules {
+			s := "${r.field} ${r.op} '${r.value}'"
+			rule_strs << s
+		}
+		for s in rule_strs {
+			c_rules << s.str
+		}
+		C.window_add_query_builder_control(win.window_info, real_name.str, c'Query Builder',
+			logic_op.str, c_rules.data, rules.len, h)
+	}
+	return win
+}
+
+// query_builder adds an auto-named visual SQL / filter rule query builder control.
+pub fn (win &SimpleWindow) query_builder(logic_op string, rules []QueryRule, height int) &SimpleWindow {
+	return win.add_query_builder('', logic_op, rules, height)
+}
+
+// set_query_builder_rules updates the logic operator and rules in a query_builder control.
+pub fn (win &SimpleWindow) set_query_builder_rules(name string, logic_op string, rules []QueryRule) &SimpleWindow {
+	sql_str := build_query_sql_v(logic_op, rules)
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.label = logic_op
+			entry.value = sql_str
+			entry.number = rules.len
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } && rules.len > 0 {
+		mut rule_strs := []string{cap: rules.len}
+		mut c_rules := []&u8{cap: rules.len}
+		for r in rules {
+			s := "${r.field} ${r.op} '${r.value}'"
+			rule_strs << s
+		}
+		for s in rule_strs {
+			c_rules << s.str
+		}
+		C.window_set_query_builder_rules(win.window_info, name.str, logic_op.str, c_rules.data,
+			rules.len)
+	}
+	return win
+}
+
+// get_query_builder_sql returns the generated SQL WHERE query string from a query_builder control.
+pub fn (win &SimpleWindow) get_query_builder_sql(name string) string {
+	if win.window_info != unsafe { nil } {
+		res := C.window_get_query_builder_sql(win.window_info, name.str)
+		if res != unsafe { nil } {
+			return consume_c_str(&u8(res))
+		}
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].value
+	}
+	return ''
+}
+
+// ── 65. Global Geo-Map & Live Network Traffic Arcs ───────────────────────────
+
+// add_world_map_traffic adds a global geo-map with animated great-circle network traffic arcs between data centers.
+pub fn (win &SimpleWindow) add_world_map_traffic(name string, title string, active_region string, total_gbps f64, attack_count int, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('world_map_traffic')
+	}
+	reg := if active_region != '' { active_region } else { 'US-EAST' }
+	h := if height > 90 { height } else { 170 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'world_map_traffic', title, reg, false, attack_count)
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_add_world_map_traffic_control(win.window_info, real_name.str, title.str,
+			reg.str, int(total_gbps * 100.0), f64(attack_count), h)
+	}
+	return win
+}
+
+// world_map_traffic adds an auto-named global geo-map & live network traffic control.
+pub fn (win &SimpleWindow) world_map_traffic(title string, active_region string, total_gbps f64, attack_count int, height int) &SimpleWindow {
+	return win.add_world_map_traffic('', title, active_region, total_gbps, attack_count,
+		height)
+}
+
+// set_world_map_telemetry updates the active region, bandwidth Gbps, and threat count on a world_map_traffic control.
+pub fn (win &SimpleWindow) set_world_map_telemetry(name string, active_region string, total_gbps f64, attack_count int) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = active_region
+			entry.number = attack_count
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_world_map_telemetry(win.window_info, name.str, active_region.str,
+			int(total_gbps * 100.0), f64(attack_count))
+	}
+	return win
+}
+
+// get_world_map_region returns the currently selected data center region on a world_map_traffic control.
+pub fn (win &SimpleWindow) get_world_map_region(name string) string {
+	if win.window_info != unsafe { nil } {
+		res := C.window_get_world_map_region(win.window_info, name.str)
+		if res != unsafe { nil } {
+			return consume_c_str(&u8(res))
+		}
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].value
+	}
+	return 'US-EAST'
+}
+
+// ── 66. Gamepad / Dual-Stick Drone ControllerVisualizer ─────────────────────
+
+// add_gamepad_controller adds an interactive dual-stick gamepad / drone controller visualizer with analog sticks, triggers, and face buttons.
+pub fn (win &SimpleWindow) add_gamepad_controller(name string, title string, lx f64, ly f64, rx f64, ry f64, button_mask int, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('gamepad_controller')
+	}
+	h := if height > 90 { height } else { 165 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'gamepad_controller', title, '${lx:.2f},${ly:.2f},${rx:.2f},${ry:.2f}',
+			false, button_mask)
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_add_gamepad_controller_control(win.window_info, real_name.str, title.str,
+			lx, ly, rx, ry, button_mask, h)
+	}
+	return win
+}
+
+// gamepad_controller adds an auto-named gamepad / drone controller visualizer control.
+pub fn (win &SimpleWindow) gamepad_controller(title string, lx f64, ly f64, rx f64, ry f64, button_mask int, height int) &SimpleWindow {
+	return win.add_gamepad_controller('', title, lx, ly, rx, ry, button_mask, height)
+}
+
+// set_gamepad_state updates the left/right analog stick axes (-1..+1) and button bitmask on a gamepad_controller control.
+pub fn (win &SimpleWindow) set_gamepad_state(name string, lx f64, ly f64, rx f64, ry f64, button_mask int) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = '${lx:.2f},${ly:.2f},${rx:.2f},${ry:.2f}'
+			entry.number = button_mask
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_gamepad_state(win.window_info, name.str, lx, ly, rx, ry, button_mask)
+	}
+	return win
+}
+
+// get_gamepad_buttons returns the active button bitmask of a gamepad_controller control.
+pub fn (win &SimpleWindow) get_gamepad_buttons(name string) int {
+	if win.window_info != unsafe { nil } {
+		return C.window_get_gamepad_buttons(win.window_info, name.str)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].number
+	}
+	return 0
+}
+
+// ── 67. Multi-Core CPU / GPU Silicon Die Utilization & Thermal Heatmap ───────
+
+// add_cpu_core_map adds a multi-core CPU/GPU silicon die utilization & thermal heatmap control.
+pub fn (win &SimpleWindow) add_cpu_core_map(name string, chip_name string, core_loads []f64, temp_c f64, freq_ghz f64, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('cpu_core_map')
+	}
+	cnt := core_loads.len
+	mut avg := 45.0
+	if cnt > 0 {
+		mut sum := 0.0
+		for v in core_loads {
+			sum += v
+		}
+		avg = sum / f64(cnt)
+	}
+	h := if height > 80 { height } else { 155 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'cpu_core_map', chip_name, '${avg:.1f}', false, int(avg))
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		C.window_add_cpu_core_map_control(win.window_info, real_name.str, chip_name.str,
+			cnt, int(avg), temp_c, h)
+	}
+	return win
+}
+
+// cpu_core_map adds an auto-named multi-core CPU/GPU silicon die heatmap control.
+pub fn (win &SimpleWindow) cpu_core_map(chip_name string, core_loads []f64, temp_c f64, freq_ghz f64, height int) &SimpleWindow {
+	return win.add_cpu_core_map('', chip_name, core_loads, temp_c, freq_ghz, height)
+}
+
+// set_cpu_core_map_telemetry updates the per-core loads, package temperature, and clock speed on a cpu_core_map control.
+pub fn (win &SimpleWindow) set_cpu_core_map_telemetry(name string, core_loads []f64, temp_c f64, freq_ghz f64) &SimpleWindow {
+	mut avg := 45.0
+	if core_loads.len > 0 {
+		mut sum := 0.0
+		for v in core_loads {
+			sum += v
+		}
+		avg = sum / f64(core_loads.len)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = '${avg:.1f}'
+			entry.number = int(avg)
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } && core_loads.len > 0 {
+		C.window_set_cpu_core_map_telemetry(win.window_info, name.str, int(avg), temp_c)
+	}
+	return win
+}
+
+// get_cpu_core_map_load returns the average CPU package load percentage (0..100%) of a cpu_core_map control.
+pub fn (win &SimpleWindow) get_cpu_core_map_load(name string) f64 {
+	if win.window_info != unsafe { nil } {
+		return f64(C.window_get_cpu_core_map_load(win.window_info, name.str))
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].value.f64()
+	}
+	return 45.0
+}
+
+// ── 68. Circular Pie / Radial Command Menu Selector ──────────────────────────
+
+// add_radial_menu adds a circular pie / radial command wheel menu selector control.
+pub fn (win &SimpleWindow) add_radial_menu(name string, center_title string, items []string, icons []string, selected_idx int, size int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('radial_menu')
+	}
+	cnt := items.len
+	clamped := if cnt > 0 && selected_idx >= 0 && selected_idx < cnt { selected_idx } else { 0 }
+	sz := if size > 110 { size } else { 175 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'radial_menu', center_title, clamped.str(), false,
+			clamped)
+	}
+	if win.window_info != unsafe { nil } && cnt > 0 {
+		mut c_items := []&u8{cap: cnt}
+		for i in 0 .. cnt {
+			c_items << items[i].str
+		}
+		C.window_add_radial_menu_control(win.window_info, real_name.str, center_title.str,
+			c_items.data, cnt, clamped, sz)
+	}
+	return win
+}
+
+// radial_menu adds an auto-named circular radial command menu control.
+pub fn (win &SimpleWindow) radial_menu(center_title string, items []string, icons []string, selected_idx int, size int) &SimpleWindow {
+	return win.add_radial_menu('', center_title, items, icons, selected_idx, size)
+}
+
+// set_radial_menu_selected sets the active wedge index (0-based) on a radial_menu control.
+pub fn (win &SimpleWindow) set_radial_menu_selected(name string, selected_idx int) &SimpleWindow {
+	idx := win.find_control(name)
+	if idx >= 0 {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			mut entry := w.controls[idx]
+			entry.value = selected_idx.str()
+			entry.number = selected_idx
+			w.controls[idx] = entry
+		}
+	}
+	if win.window_info != unsafe { nil } {
+		C.window_set_radial_menu_selected(win.window_info, name.str, selected_idx)
+	}
+	return win
+}
+
+// get_radial_menu_selected returns the active wedge index (0-based) of a radial_menu control.
+pub fn (win &SimpleWindow) get_radial_menu_selected(name string) int {
+	if win.window_info != unsafe { nil } {
+		return C.window_get_radial_menu_selected(win.window_info, name.str)
+	}
+	idx := win.find_control(name)
+	if idx >= 0 {
+		return win.controls[idx].number
+	}
+	return 0
+}
+
+// ── 69. Cross-Tab Pivot Table & Heatmap Matrix with Totals ───────────────────
+
+// add_pivot_table adds an enterprise BI cross-tab pivot table with row/column totals, grand total, and cell heatmaps.
+pub fn (win &SimpleWindow) add_pivot_table(name string, title string, row_headers []string, col_headers []string, values [][]f64, height int) &SimpleWindow {
+	mut real_name := name
+	if real_name == '' {
+		real_name = win.auto_name('pivot_table')
+	}
+	r_cnt := row_headers.len
+	c_cnt := col_headers.len
+	h := if height > 90 { height } else { 170 }
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.upsert_control(real_name, 'pivot_table', title, '${r_cnt}x${c_cnt}', false,
+			r_cnt * c_cnt)
+	}
+	if win.window_info != unsafe { nil } && r_cnt > 0 && c_cnt > 0 {
+		mut c_rows := []&u8{cap: r_cnt}
+		for r in row_headers {
+			c_rows << r.str
+		}
+		mut c_cols := []&u8{cap: c_cnt}
+		for c in col_headers {
+			c_cols << c.str
+		}
+		mut flat := []f64{cap: r_cnt * c_cnt}
+		for r in 0 .. r_cnt {
+			for c in 0 .. c_cnt {
+				if r < values.len && c < values[r].len {
+					flat << values[r][c]
+				} else {
+					flat << 0.0
+				}
+			}
+		}
+		C.window_add_pivot_table_control(win.window_info, real_name.str, title.str, c_rows.data,
+			r_cnt, c_cols.data, c_cnt, flat.data, h)
+	}
+	return win
+}
+
+// pivot_table adds an auto-named cross-tab pivot table control.
+pub fn (win &SimpleWindow) pivot_table(title string, row_headers []string, col_headers []string, values [][]f64, height int) &SimpleWindow {
+	return win.add_pivot_table('', title, row_headers, col_headers, values, height)
+}
+
+// set_pivot_table_values updates the 2D numeric cell matrix of a pivot_table control.
+pub fn (win &SimpleWindow) set_pivot_table_values(name string, values [][]f64) &SimpleWindow {
+	r_cnt := values.len
+	c_cnt := if r_cnt > 0 { values[0].len } else { 0 }
+	if win.window_info != unsafe { nil } && r_cnt > 0 && c_cnt > 0 {
+		mut flat := []f64{cap: r_cnt * c_cnt}
+		for r in 0 .. r_cnt {
+			for c in 0 .. c_cnt {
+				flat << if c < values[r].len { values[r][c] } else { 0.0 }
+			}
+		}
+		C.window_set_pivot_table_values(win.window_info, name.str, flat.data, flat.len)
+	}
+	return win
+}
+
+// ── Additional RAD Form Row Builders (add_form_*) ────────────────────────────
+
+// add_form_multi_select adds a horizontal row containing a label and a multi-select checkable tag box.
+pub fn (win &SimpleWindow) add_form_multi_select(label_text string, name string, options []string, selected []string) &SimpleWindow {
+	win.begin_row('${name}_row')
+	win.add_label('${name}_label', label_text)
+	win.add_multi_select(name, label_text, options, selected)
+	win.end_row()
+	return win
+}
+
+// add_form_file_picker adds a horizontal row containing a label and a file picker field.
+pub fn (win &SimpleWindow) add_form_file_picker(label_text string, name string, initial_path string, button_title string, folder_only bool) &SimpleWindow {
+	win.begin_row('${name}_row')
+	win.add_label('${name}_label', label_text)
+	win.add_file_picker_field(name, initial_path, button_title, folder_only)
+	win.end_row()
+	return win
+}
+
+// add_form_pin_code adds a horizontal row containing a label and a multi-digit PIN code input.
+pub fn (win &SimpleWindow) add_form_pin_code(label_text string, name string, digits int) &SimpleWindow {
+	win.begin_row('${name}_row')
+	win.add_label('${name}_label', label_text)
+	win.add_pin_code(name, digits)
+	win.end_row()
+	return win
+}
+
+// add_form_date_range adds a horizontal row containing a label and a start/end date range picker.
+pub fn (win &SimpleWindow) add_form_date_range(label_text string, name string, start_date string, end_date string) &SimpleWindow {
+	win.begin_row('${name}_row')
+	win.add_label('${name}_label', label_text)
+	win.add_date_range_picker(name, start_date, end_date)
+	win.end_row()
+	return win
+}
+
+// add_form_tag_input adds a horizontal row containing a label and an interactive tag input field.
+pub fn (win &SimpleWindow) add_form_tag_input(label_text string, name string, tags []string) &SimpleWindow {
+	win.begin_row('${name}_row')
+	win.add_label('${name}_label', label_text)
+	win.add_tag_input_field(name, tags)
+	win.end_row()
+	return win
+}
+
+// add_form_knob adds a horizontal row containing a label and a rotary knob slider control.
+pub fn (win &SimpleWindow) add_form_knob(label_text string, name string, value int) &SimpleWindow {
+	win.begin_row('${name}_row')
+	win.add_label('${name}_label', label_text)
+	win.add_knob(name, value)
+	win.end_row()
+	return win
 }

@@ -36,7 +36,15 @@ pub fn (e &Event) return_raw(raw_json string, kind ReturnKind) {
 
 // async clones the event's C strings so the Event can be safely used from a spawned background thread.
 pub fn (e &Event) async() &Event {
-	return &Event{e.instance, copy_char(e.event_id), copy_char(e.args)}
+	id_str := if isnil(e.event_id) { '' } else { unsafe { cstring_to_vstring(e.event_id) } }
+	a_str := if isnil(e.args) { '' } else { unsafe { cstring_to_vstring(e.args) } }
+	return &Event{
+		instance:     e.instance
+		event_id:     unsafe { &char(id_str.str) }
+		args:         unsafe { &char(a_str.str) }
+		event_id_str: id_str
+		args_str:     a_str
+	}
 }
 
 // get_raw_args returns the raw JSON array string of arguments passed from JavaScript.

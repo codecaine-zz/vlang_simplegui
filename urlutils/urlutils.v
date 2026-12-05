@@ -26,9 +26,19 @@ pub fn parse_url(raw_url string) !URL {
 	mut rem := trimmed
 	mut scheme := ''
 	scheme_idx := rem.index('://') or { -1 }
-	if scheme_idx != -1 {
-		scheme = rem[..scheme_idx].to_lower()
-		rem = rem[scheme_idx + 3..]
+	if scheme_idx > 0 {
+		candidate := rem[..scheme_idx]
+		mut valid_scheme := candidate[0].is_letter()
+		for c in candidate {
+			if !(c.is_alnum() || c in [`+`, `-`, `.`]) {
+				valid_scheme = false
+				break
+			}
+		}
+		if valid_scheme {
+			scheme = candidate.to_lower()
+			rem = rem[scheme_idx + 3..]
+		}
 	}
 
 	mut fragment := ''
@@ -125,12 +135,20 @@ pub fn parse_url(raw_url string) !URL {
 	}
 }
 
+fn format_host(host string) string {
+	if host.contains(':') && !host.starts_with('[') {
+		return '[${host}]'
+	}
+	return host
+}
+
 // host_with_port returns the host and, if non-zero, port combination (e.g. "localhost:8080").
 pub fn (u URL) host_with_port() string {
+	h := format_host(u.host)
 	if u.port > 0 {
-		return '${u.host}:${u.port}'
+		return '${h}:${u.port}'
 	}
-	return u.host
+	return h
 }
 
 // path_segments returns the non-empty path components of the URL.
@@ -161,14 +179,14 @@ pub fn (u URL) str() string {
 	if u.scheme.len > 0 {
 		sb.write_string('${u.scheme}://')
 	}
-	if u.username.len > 0 {
+	if u.username.len > 0 || u.password.len > 0 {
 		sb.write_string(escape_userinfo(u.username))
 		if u.password.len > 0 {
 			sb.write_string(':${escape_userinfo(u.password)}')
 		}
 		sb.write_string('@')
 	}
-	sb.write_string(u.host)
+	sb.write_string(format_host(u.host))
 	if u.port > 0 {
 		sb.write_string(':${u.port}')
 	}
@@ -206,7 +224,19 @@ pub fn join_path(base string, parts ...string) string {
 
 // redact_credentials replaces passwords in URLs with "***" for safe logging and telemetry.
 pub fn redact_credentials(raw_url string) string {
-	mut parsed := parse_url(raw_url) or { return raw_url }
+	mut parsed := parse_url(raw_url) or {
+		if idx := raw_url.index('://') {
+			after := raw_url[idx + 3..]
+			slash := after.index('/') or { after.len }
+			auth := after[..slash]
+			if at := auth.last_index('@') {
+				userinfo := auth[..at]
+				user := if col := userinfo.index(':') { userinfo[..col] } else { userinfo }
+				return raw_url[..idx + 3] + user + ':***@' + after[at + 1..]
+			}
+		}
+		return raw_url
+	}
 	if parsed.password.len > 0 {
 		parsed.password = '***'
 	}

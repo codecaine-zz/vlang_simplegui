@@ -93,7 +93,8 @@ pub fn (mut r Regex) find_all(text string) []Match {
 			}
 			pos = e
 		} else {
-			pos = s + 1
+			step := if s < text.len { utf8_char_len(text[s]) } else { 1 }
+			pos = s + if step > 0 { step } else { 1 }
 		}
 	}
 	return out
@@ -135,7 +136,8 @@ pub fn (mut r Regex) captures_all(text string) [][]string {
 			out << r.groups_of(text, s, e)
 			pos = e
 		} else {
-			pos = s + 1
+			step := if s < text.len { utf8_char_len(text[s]) } else { 1 }
+			pos = s + if step > 0 { step } else { 1 }
 		}
 	}
 	return out

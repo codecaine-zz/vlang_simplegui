@@ -4,15 +4,42 @@ import net.http
 
 const max_multipart_parts = 1000
 
+fn sanitize_multipart_filename(raw string) string {
+	base := raw.replace('\\', '/').all_after_last('/').trim_space()
+	mut buf := []u8{cap: base.len}
+	for b in base.bytes() {
+		if b >= 32 && b != 127 {
+			buf << b
+		}
+	}
+	clean := buf.bytestr()
+	if clean == '' || clean == '.' || clean == '..' {
+		return '_'
+	}
+	return clean
+}
+
 // parse_multipart parses an RFC 7578 multipart/form-data body. Header order
 // and extra part headers are handled; part count is bounded.
 fn parse_multipart(body string, boundary string, mut fields map[string][]string, mut files map[string][]http.FileData) {
+	if boundary == '' {
+		return
+	}
 	delim := '--' + boundary
-	mut pos := body.index(delim) or { return }
-	pos += delim.len
+	mut pos := 0
+	for {
+		idx := body.index_after(delim, pos) or { return }
+		after := idx + delim.len
+		if after <= body.len && (body[after..].starts_with('--') || body[after..].starts_with('\r\n')
+			|| body[after..].starts_with('\n')) {
+			pos = after
+			break
+		}
+		pos = idx + 1
+	}
 	mut parts := 0
 	for parts < max_multipart_parts {
-		// after a delimiter: `--` ends the body, otherwise CRLF starts a part
+		// after a delimiter: `--` ends the body, otherwise CRLF/LF starts a part
 		if body[pos..].starts_with('--') {
 			return
 		}
@@ -20,10 +47,28 @@ fn parse_multipart(body string, boundary string, mut fields map[string][]string,
 			pos += 2
 		} else if body[pos..].starts_with('\n') {
 			pos += 1
+		} else {
+			return
 		}
-		next := body.index_after('\r\n' + delim, pos) or { return }
+		mut search_from := pos
+		mut next := -1
+		mut next_after_delim := -1
+		for {
+			cand := body.index_after('\n' + delim, search_from) or { break }
+			after := cand + 1 + delim.len
+			if after <= body.len && (after == body.len || body[after..].starts_with('--')
+				|| body[after..].starts_with('\r\n') || body[after..].starts_with('\n')) {
+				next = if cand > pos && body[cand - 1] == `\r` { cand - 1 } else { cand }
+				next_after_delim = after
+				break
+			}
+			search_from = cand + 1
+		}
+		if next < 0 {
+			return
+		}
 		part := body[pos..next]
-		pos = next + 2 + delim.len
+		pos = next_after_delim
 		parts++
 		mut sep := part.index('\r\n\r\n') or { -1 }
 		mut sep_len := 4
@@ -58,7 +103,7 @@ fn parse_multipart(body string, boundary string, mut fields map[string][]string,
 		}
 		if has_filename {
 			files[name] << http.FileData{
-				filename:     filename.replace('\\', '/').all_after_last('/')
+				filename:     sanitize_multipart_filename(filename)
 				content_type: ctype
 				data:         data
 			}

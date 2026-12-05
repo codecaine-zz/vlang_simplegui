@@ -22,6 +22,7 @@ import crypto.aes
 import crypto.cipher
 import crypto.bcrypt
 import crypto.hmac
+import crypto.rand as crand
 import rand
 import json2
 import encoding.hex
@@ -158,7 +159,9 @@ pub fn (cli &SimpleCli) crypto_bcrypt_verify(password string, hash string) bool 
 pub fn (cli &SimpleCli) crypto_aes_encrypt(key_str string, plaintext string) !string {
 	key_hash := sha256.sum(key_str.bytes())
 	block := aes.new_cipher(key_hash)!
-	iv := rand.bytes(aes.block_size) or { return error('Failed to generate random IV') }
+	iv := crand.bytes(aes.block_size) or {
+		rand.bytes(aes.block_size) or { return error('Failed to generate random IV') }
+	}
 	mut stream := cipher.new_ctr(block, iv)
 	mut ciphertext := []u8{len: plaintext.len}
 	stream.xor_key_stream(mut ciphertext, plaintext.bytes())
@@ -187,7 +190,9 @@ pub fn (cli &SimpleCli) crypto_aes_decrypt(key_str string, b64_ciphertext string
 
 // rand_uuid generates a standard UUID v4 string.
 pub fn (cli &SimpleCli) rand_uuid() string {
-	b := rand.bytes(16) or { return '00000000-0000-4000-8000-000000000000' }
+	b := crand.bytes(16) or {
+		rand.bytes(16) or { return '00000000-0000-4000-8000-000000000000' }
+	}
 	mut bytes := b.clone()
 	bytes[6] = (bytes[6] & 0x0f) | 0x40
 	bytes[8] = (bytes[8] & 0x3f) | 0x80

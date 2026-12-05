@@ -39,7 +39,8 @@ pub fn (win &SimpleWindow) run_after(ms int, callback VoidEventCallback) &Simple
 	mut handler_id := 'window'
 	unsafe {
 		mut w := &SimpleWindow(win)
-		handler_id = 'run_after_${w.handlers.len}'
+		w.next_timer_id++
+		handler_id = 'run_after_${w.next_timer_id}'
 		w.handlers << ControlEventHandler{
 			control_name: handler_id
 			event_name:   'run_after'
@@ -212,7 +213,7 @@ pub fn (win &SimpleWindow) dispatch_event(name string, event_name string, value 
 			w.handlers.delete(handler_idx)
 		}
 	}
-	if event_name == 'file_drop' {
+	if event_name == 'file_drop' && handler.file_drop_cb != unsafe { nil } {
 		files := value.split('|')
 		unsafe {
 			mut w := &SimpleWindow(win)
@@ -404,12 +405,18 @@ pub fn (win &SimpleWindow) add_context_menu_item(control_name string, item_title
 
 // on_file_drop registers a callback invoked when files are drag-and-dropped onto the window.
 pub fn (win &SimpleWindow) on_file_drop(callback FileDropCallback) &SimpleWindow {
+	idx := win.find_handler('window', 'file_drop')
+	handler := ControlEventHandler{
+		control_name: 'window'
+		event_name:   'file_drop'
+		file_drop_cb: callback
+	}
 	unsafe {
 		mut w := &SimpleWindow(win)
-		w.handlers << ControlEventHandler{
-			control_name: 'window'
-			event_name:   'file_drop'
-			file_drop_cb: callback
+		if idx >= 0 {
+			w.handlers[idx] = handler
+		} else {
+			w.handlers << handler
 		}
 	}
 	return win

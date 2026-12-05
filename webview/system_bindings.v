@@ -6,14 +6,14 @@ import system
 // attach_system_bindings exposes OS process, telemetry, dialog, clipboard, and file system RPC functions to JavaScript.
 pub fn (mut w Webview) attach_system_bindings() {
 	// Process execution
-	w.bind('systemExec', fn (e &Event) string {
+	w.bind_json('systemExec', fn (e &Event) string {
 		cmd := e.get_arg[string](0) or { '' }
 		out, code := system.exec(cmd)
 		return '{"output": ${system.json_escape(out)}, "exitCode": ${code}}'
 	})
 
 	// Hardware telemetry
-	w.bind('systemGetTelemetry', fn (e &Event) string {
+	w.bind_json('systemGetTelemetry', fn (e &Event) string {
 		info := system.get_hardware_telemetry()
 		return '{"cpuModel": ${system.json_escape(info.cpu_model)}, "cpuCores": ${info.cpu_cores}, "cpuArch": ${system.json_escape(info.cpu_arch)}, "cpuUsage": ${info.cpu_usage:.1f}, "ramTotal": ${info.ram_total_bytes}, "ramFree": ${info.ram_free_bytes}, "ramUsed": ${info.ram_used_bytes}, "ramFormatted": ${system.json_escape(info.ram_formatted)}, "osName": ${system.json_escape(info.os_name)}, "osVersion": ${system.json_escape(info.os_version)}, "hostname": ${system.json_escape(info.hostname)}, "uptime": ${info.uptime_seconds}, "batteryPercent": ${info.battery_percent}, "batteryCharging": ${info.battery_charging}, "acConnected": ${info.ac_connected}, "loadAvg1": ${info.load_avg_1:.2f}, "loadAvg5": ${info.load_avg_5:.2f}, "loadAvg15": ${info.load_avg_15:.2f}}'
 	})
@@ -33,7 +33,7 @@ pub fn (mut w Webview) attach_system_bindings() {
 		return 'ok'
 	})
 
-	w.bind('systemConfirm', fn (e &Event) string {
+	w.bind_json('systemConfirm', fn (e &Event) string {
 		title := e.get_arg[string](0) or { 'Confirm' }
 		msg := e.get_arg[string](1) or { '' }
 		res := system.show_confirm(title, msg)
@@ -41,28 +41,28 @@ pub fn (mut w Webview) attach_system_bindings() {
 	})
 
 	// File dialogs
-	w.bind('systemOpenFilePicker', fn (e &Event) string {
+	w.bind_json('systemOpenFilePicker', fn (e &Event) string {
 		prompt := e.get_arg[string](0) or { 'Choose File' }
 		types := e.get_arg[string](1) or { '' }
 		path := system.open_file_dialog(prompt, types)
 		return system.json_escape(path)
 	})
 
-	w.bind('systemSaveFilePicker', fn (e &Event) string {
+	w.bind_json('systemSaveFilePicker', fn (e &Event) string {
 		prompt := e.get_arg[string](0) or { 'Save File' }
 		name := e.get_arg[string](1) or { 'untitled.txt' }
 		path := system.save_file_dialog(prompt, name)
 		return system.json_escape(path)
 	})
 
-	w.bind('systemSelectFolder', fn (e &Event) string {
+	w.bind_json('systemSelectFolder', fn (e &Event) string {
 		prompt := e.get_arg[string](0) or { 'Select Folder' }
 		path := system.select_folder_dialog(prompt)
 		return system.json_escape(path)
 	})
 
 	// Clipboard
-	w.bind('systemGetClipboard', fn (e &Event) string {
+	w.bind_json('systemGetClipboard', fn (e &Event) string {
 		return system.json_escape(system.get_clipboard_text())
 	})
 
@@ -73,7 +73,7 @@ pub fn (mut w Webview) attach_system_bindings() {
 	})
 
 	// File system
-	w.bind('systemReadFile', fn (e &Event) string {
+	w.bind_json('systemReadFile', fn (e &Event) string {
 		path := e.get_arg[string](0) or { '' }
 		if !os.exists(path) {
 			return '{"error": "File not found"}'
@@ -82,19 +82,19 @@ pub fn (mut w Webview) attach_system_bindings() {
 		return '{"content": ${system.json_escape(content)}}'
 	})
 
-	w.bind('systemWriteFile', fn (e &Event) string {
+	w.bind_json('systemWriteFile', fn (e &Event) string {
 		path := e.get_arg[string](0) or { '' }
 		content := e.get_arg[string](1) or { '' }
 		os.write_file(path, content) or { return '{"error": ${system.json_escape(err.str())}}' }
 		return '{"success": true}'
 	})
 
-	w.bind('systemFileExists', fn (e &Event) string {
+	w.bind_json('systemFileExists', fn (e &Event) string {
 		path := e.get_arg[string](0) or { '' }
 		return if os.exists(path) { 'true' } else { 'false' }
 	})
 
-	w.bind('systemListDirectory', fn (e &Event) string {
+	w.bind_json('systemListDirectory', fn (e &Event) string {
 		path := e.get_arg[string](0) or { '.' }
 		entries := os.ls(path) or { return '[]' }
 		mut list := []string{}
@@ -121,7 +121,7 @@ pub fn (mut w Webview) attach_system_bindings() {
 // attach_stdlib_bindings exposes V standard library HTTP, crypto, encoding, string, and math RPC functions to JavaScript.
 pub fn (mut w Webview) attach_stdlib_bindings() {
 	// HTTP API client
-	w.bind('apiHttpGet', fn (e &Event) string {
+	w.bind_json('apiHttpGet', fn (e &Event) string {
 		url := e.get_arg[string](0) or { '' }
 		if !system.is_safe_url(url) {
 			return '{"statusCode": 400, "body": "blocked unsafe url"}'
@@ -130,7 +130,7 @@ pub fn (mut w Webview) attach_stdlib_bindings() {
 		return '{"statusCode": ${resp.status_code}, "body": ${system.json_escape(resp.body)}}'
 	})
 
-	w.bind('apiHttpPost', fn (e &Event) string {
+	w.bind_json('apiHttpPost', fn (e &Event) string {
 		url := e.get_arg[string](0) or { '' }
 		if !system.is_safe_url(url) {
 			return '{"statusCode": 400, "body": "blocked unsafe url"}'
@@ -142,76 +142,76 @@ pub fn (mut w Webview) attach_stdlib_bindings() {
 	})
 
 	// Cryptography
-	w.bind('cryptoSha256', fn (e &Event) string {
+	w.bind_json('cryptoSha256', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.hash_sha256(text))
 	})
 
-	w.bind('cryptoSha512', fn (e &Event) string {
+	w.bind_json('cryptoSha512', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.hash_sha512(text))
 	})
 
-	w.bind('cryptoMd5', fn (e &Event) string {
+	w.bind_json('cryptoMd5', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.hash_md5(text))
 	})
 
-	w.bind('cryptoHmacSha256', fn (e &Event) string {
+	w.bind_json('cryptoHmacSha256', fn (e &Event) string {
 		key := e.get_arg[string](0) or { '' }
 		text := e.get_arg[string](1) or { '' }
 		return system.json_escape(system.hmac_sha256(key, text))
 	})
 
 	// Encoding
-	w.bind('base64Encode', fn (e &Event) string {
+	w.bind_json('base64Encode', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.encode_base64(text))
 	})
 
-	w.bind('base64Decode', fn (e &Event) string {
+	w.bind_json('base64Decode', fn (e &Event) string {
 		encoded := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.decode_base64(encoded))
 	})
 
-	w.bind('hexEncode', fn (e &Event) string {
+	w.bind_json('hexEncode', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.encode_hex(text))
 	})
 
-	w.bind('hexDecode', fn (e &Event) string {
+	w.bind_json('hexDecode', fn (e &Event) string {
 		encoded := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.decode_hex(encoded))
 	})
 
 	// String utilities
-	w.bind('stringReverse', fn (e &Event) string {
+	w.bind_json('stringReverse', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.reverse_string(text))
 	})
 
-	w.bind('stringTitleCase', fn (e &Event) string {
+	w.bind_json('stringTitleCase', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.title_case(text))
 	})
 
-	w.bind('stringIsPalindrome', fn (e &Event) string {
+	w.bind_json('stringIsPalindrome', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return if system.is_palindrome(text) { 'true' } else { 'false' }
 	})
 
-	w.bind('stringSlugify', fn (e &Event) string {
+	w.bind_json('stringSlugify', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return system.json_escape(system.slugify(text))
 	})
 
-	w.bind('stringWordCount', fn (e &Event) string {
+	w.bind_json('stringWordCount', fn (e &Event) string {
 		text := e.get_arg[string](0) or { '' }
 		return system.word_count(text).str()
 	})
 
 	// Math Stats
-	w.bind('mathCalculateStats', fn (e &Event) string {
+	w.bind_json('mathCalculateStats', fn (e &Event) string {
 		raw_csv := e.get_arg[string](0) or { '' }
 		parts := raw_csv.split(',')
 		mut numbers := []f64{}

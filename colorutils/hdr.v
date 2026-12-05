@@ -17,12 +17,16 @@ pub:
 
 // new_hdr_color creates an HDRColor with direct extended float values.
 pub fn new_hdr_color(r f64, g f64, b f64, a f64) HDRColor {
+	sr := if math.is_nan(r) || r < 0.0 { 0.0 } else { r }
+	sg := if math.is_nan(g) || g < 0.0 { 0.0 } else { g }
+	sb := if math.is_nan(b) || b < 0.0 { 0.0 } else { b }
+	sa := if math.is_nan(a) { 1.0 } else { math.max(0.0, math.min(1.0, a)) }
 	return HDRColor{
-		r:        r
-		g:        g
-		b:        b
-		a:        math.max(0.0, math.min(1.0, a))
-		headroom: math.max(1.0, math.max(r, math.max(g, b)))
+		r:        sr
+		g:        sg
+		b:        sb
+		a:        sa
+		headroom: math.max(1.0, math.max(sr, math.max(sg, sb)))
 		exposure: 0.0
 	}
 }
@@ -115,9 +119,12 @@ pub fn (c HDRColor) peak_luminance() f64 {
 
 // tone_map_reinhard tone-maps the HDR color using the classic Reinhard operator: L / (1 + L).
 pub fn (c HDRColor) tone_map_reinhard() RGB {
-	tm_r := c.r / (1.0 + c.r)
-	tm_g := c.g / (1.0 + c.g)
-	tm_b := c.b / (1.0 + c.b)
+	r := math.max(0.0, c.r)
+	g := math.max(0.0, c.g)
+	b := math.max(0.0, c.b)
+	tm_r := r / (1.0 + r)
+	tm_g := g / (1.0 + g)
+	tm_b := b / (1.0 + b)
 	return RGB{
 		r: u8(math.round(clamp01(tm_r) * 255.0))
 		g: u8(math.round(clamp01(tm_g) * 255.0))

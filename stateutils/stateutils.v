@@ -2,6 +2,7 @@ module stateutils
 
 import os
 import time
+import strconv
 import db.sqlite
 import json2
 
@@ -773,7 +774,7 @@ pub fn (mut kv KeyValueState) set_int(key string, val int) ! {
 // get_int retrieves an integer value or default_val if missing or malformed.
 pub fn (kv KeyValueState) get_int(key string, default_val int) int {
 	val_str := kv.values[key] or { return default_val }
-	return val_str.int()
+	return strconv.atoi(val_str.trim_space()) or { default_val }
 }
 
 // set_bool assigns a boolean value.
@@ -784,7 +785,12 @@ pub fn (mut kv KeyValueState) set_bool(key string, val bool) ! {
 // get_bool retrieves a boolean value or default_val if missing.
 pub fn (kv KeyValueState) get_bool(key string, default_val bool) bool {
 	val_str := kv.values[key] or { return default_val }
-	return val_str == 'true'
+	t := val_str.trim_space().to_lower()
+	return match t {
+		'true', '1', 'yes', 'on' { true }
+		'false', '0', 'no', 'off' { false }
+		else { default_val }
+	}
 }
 
 // set_f64 assigns a floating point value.
@@ -795,7 +801,7 @@ pub fn (mut kv KeyValueState) set_f64(key string, val f64) ! {
 // get_f64 retrieves a floating point value or default_val if missing or malformed.
 pub fn (kv KeyValueState) get_f64(key string, default_val f64) f64 {
 	val_str := kv.values[key] or { return default_val }
-	return val_str.f64()
+	return strconv.atof64(val_str.trim_space()) or { default_val }
 }
 
 // set_strings assigns an array of string values serialized as JSON.

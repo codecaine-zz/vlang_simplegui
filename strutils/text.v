@@ -718,7 +718,8 @@ pub fn singularize(word string) string {
 	} else if w.ends_with('sses') || w.ends_with('xes') || w.ends_with('zes') || w.ends_with('ches')
 		|| w.ends_with('shes') || w.ends_with('uses') {
 		w[..w.len - 2]
-	} else if w.ends_with('ss') || w.ends_with('us') || w.ends_with('is') {
+	} else if w.ends_with('ss') || w.ends_with('us') || w.ends_with('is')
+		|| w in ['alias', 'canvas', 'atlas', 'lens', 'chaos', 'gas', 'bias', 'cosmos'] {
 		w
 	} else if w.ends_with('s') {
 		w[..w.len - 1]

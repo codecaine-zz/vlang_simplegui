@@ -10,7 +10,7 @@ pub mut:
 	selected_file     string
 	original_code     string
 	current_file_path string
-	theme_name        string = 'nord'
+	theme_name        string = 'Nord Arctic'
 	is_dirty          bool
 	show_line_numbers bool = true
 }
@@ -102,12 +102,13 @@ fn main() {
 		.bold(true)
 		.font_size(12)
 		.font_color('#b48ead')
-	win.add_dropdown('theme_picker', ['Dracula', 'Nord', 'Dark', 'Light'], 'Nord')
+	all_themes := simplegui.list_themes()
+	win.add_dropdown('theme_picker', all_themes, 'Nord Arctic')
 	win.end_row()
 
-	win.set_control_width('search_demos', 160)
-	win.set_control_width('tpl_picker', 180)
-	win.set_control_width('theme_picker', 110)
+	win.set_control_width('search_demos', 150)
+	win.set_control_width('tpl_picker', 175)
+	win.set_control_width('theme_picker', 175)
 
 	win.add_separator()
 
@@ -382,35 +383,25 @@ fn main() {
 
 	// Studio Theme Picker
 	win.on_change('theme_picker', fn [mut state] (mut w simplegui.SimpleWindow, theme string) {
+		themes := simplegui.list_themes()
 		mut chosen := theme
-		if theme.bytes().all(it >= `0` && it <= `9`) {
+		if theme.len > 0 && theme.bytes().all(it >= `0` && it <= `9`) {
 			idx := theme.int()
-			themes := ['Dracula', 'Nord', 'Dark', 'Light']
 			if idx >= 0 && idx < themes.len {
 				chosen = themes[idx]
 			}
 		}
-		state.theme_name = chosen.to_lower()
-		w.set_theme(state.theme_name)
-
-		title_color := match state.theme_name {
-			'dracula' { '#8be9fd' }
-			'nord' { '#88c0d0' }
-			'dark' { '#ff6b6b' }
-			else { '#0066cc' }
+		if chosen == '' {
+			return
 		}
+		th := simplegui.get_theme(chosen)
+		state.theme_name = th.name
+		w.set_theme(th.name)
 
-		sub_color := match state.theme_name {
-			'dracula' { '#6272a4' }
-			'nord' { '#a3be8c' }
-			'dark' { '#e0e0e0' }
-			else { '#4a5568' }
-		}
-
-		w.set_control_font_color('studio_heading', title_color)
-		w.set_control_font_color('studio_sub', sub_color)
-		w.append_console('output_console', '🎨 Studio workspace theme changed to ${chosen}.', 0)
-		w.set_status('Studio workspace theme updated to ${chosen}.')
+		w.set_control_font_color('studio_heading', th.accent_color)
+		w.set_control_font_color('studio_sub', th.secondary_accent)
+		w.append_console('output_console', '🎨 Studio workspace theme changed to ${th.name}.', 0)
+		w.set_status('Studio workspace theme updated to ${th.name}.')
 	})
 
 	win.set_status('SimpleGUI Previewer loaded. Folder: ${state.current_dir} (${state.v_files.len} .v files)')

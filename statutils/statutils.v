@@ -205,14 +205,33 @@ pub fn stats_percentile(arr []f64, p f64) f64 {
 	return sorted[lower] * (1.0 - weight) + sorted[upper] * weight
 }
 
+fn percentile_sorted(sorted []f64, p f64) f64 {
+	if sorted.len == 0 {
+		return 0.0
+	}
+	if p <= 0.0 {
+		return sorted[0]
+	}
+	if p >= 100.0 {
+		return sorted[sorted.len - 1]
+	}
+	rank := (p / 100.0) * f64(sorted.len - 1)
+	lower := int(math.floor(rank))
+	upper := int(math.ceil(rank))
+	weight := rank - f64(lower)
+	return sorted[lower] * (1.0 - weight) + sorted[upper] * weight
+}
+
 // stats_quartiles returns the first (25%), second (50%/median), and third (75%) quartiles.
 pub fn stats_quartiles(arr []f64) (f64, f64, f64) {
 	if arr.len == 0 {
 		return 0.0, 0.0, 0.0
 	}
-	q1 := stats_percentile(arr, 25.0)
-	q2 := stats_median(arr)
-	q3 := stats_percentile(arr, 75.0)
+	mut sorted := arr.clone()
+	sorted.sort()
+	q1 := percentile_sorted(sorted, 25.0)
+	q2 := percentile_sorted(sorted, 50.0)
+	q3 := percentile_sorted(sorted, 75.0)
 	return q1, q2, q3
 }
 

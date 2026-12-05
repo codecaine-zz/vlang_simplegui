@@ -239,10 +239,10 @@ pub fn render_mustache_text(template string, data map[string]Value) !string {
 }
 
 // render_template_html is render_template with HTML-escaped substitutions,
-// preventing XSS when variables contain user input.
+// preventing XSS when variables or default values contain user input.
 pub fn render_template_html(template string, vars map[string]string) string {
-	return render_template_fn(template, fn [vars] (key string) ?string {
+	return render_template_fn_with_default(template, fn [vars] (key string) ?string {
 		v := vars[key] or { return none }
 		return escape_html_text(v)
-	})
+	}, true)
 }

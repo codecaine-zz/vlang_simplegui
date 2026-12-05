@@ -500,7 +500,7 @@ pub fn (win &SimpleWindow) get_list_selected_indexes(name string) []int {
 		return []int{}
 	}
 	res := C.window_get_list_selected_indexes(win.window_info, name.str)
-	csv_text := unsafe { res.vstring() }
+	csv_text := consume_c_str(res)
 	mut indexes := []int{}
 	for part in csv_text.split(',') {
 		trimmed := part.trim_space()
@@ -741,7 +741,12 @@ pub fn (win &SimpleWindow) add_labeled_progress(label string, name string, value
 // every runs the callback repeatedly with the given interval, using an
 // auto-generated timer name. Returns the window for chaining.
 pub fn (win &SimpleWindow) every(ms int, callback VoidEventCallback) &SimpleWindow {
-	timer_name := 'auto_timer_${win.handlers.len}'
+	mut timer_name := 'auto_timer_0'
+	unsafe {
+		mut w := &SimpleWindow(win)
+		w.next_timer_id++
+		timer_name = 'auto_timer_${w.next_timer_id}'
+	}
 	return win.set_interval(timer_name, ms, callback)
 }
 
@@ -2078,12 +2083,9 @@ pub fn (win &SimpleWindow) set_time_picker(name string, time_value string) &Simp
 pub fn (win &SimpleWindow) get_time_picker(name string) string {
 	if win.window_info != unsafe { nil } {
 		res := C.window_get_time_picker_value(win.window_info, name.str)
-		if res != unsafe { nil } {
-			unsafe {
-				if res[0] != 0 {
-					return tos_clone(res)
-				}
-			}
+		s := consume_c_str(res)
+		if s != '' {
+			return s
 		}
 	}
 	return win.get_text(name)
@@ -2121,12 +2123,9 @@ pub fn (win &SimpleWindow) set_code_editor(name string, code string) &SimpleWind
 pub fn (win &SimpleWindow) get_code_editor(name string) string {
 	if win.window_info != unsafe { nil } {
 		res := C.window_get_code_editor_value(win.window_info, name.str)
-		if res != unsafe { nil } {
-			unsafe {
-				if res[0] != 0 {
-					return tos_clone(res)
-				}
-			}
+		s := consume_c_str(res)
+		if s != '' {
+			return s
 		}
 	}
 	return win.get_text(name)

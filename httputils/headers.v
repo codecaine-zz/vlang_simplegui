@@ -15,7 +15,8 @@ pub fn parse_retry_after(value string) ?time.Duration {
 		if secs < 0 {
 			return none
 		}
-		return time.Duration(secs * time.second)
+		capped := if secs > 315_360_000 { i64(315_360_000) } else { secs }
+		return time.Duration(capped * time.second)
 	}
 	t := time.parse_rfc2822(v) or { return none }
 	diff := t - time.utc()
@@ -42,19 +43,47 @@ pub fn encode_form(fields map[string]string) string {
 	return parts.join('&')
 }
 
+fn split_outside(s string, sep u8) []string {
+	mut out := []string{}
+	mut start := 0
+	mut in_angle := false
+	mut in_quote := false
+	for i := 0; i < s.len; i++ {
+		c := s[i]
+		if c == `\\` && in_quote && i + 1 < s.len {
+			i++
+			continue
+		}
+		if c == `"` && !in_angle {
+			in_quote = !in_quote
+		} else if !in_quote {
+			if c == `<` {
+				in_angle = true
+			} else if c == `>` {
+				in_angle = false
+			} else if c == sep && !in_angle {
+				out << s[start..i]
+				start = i + 1
+			}
+		}
+	}
+	out << s[start..]
+	return out
+}
+
 // parse_link_header parses an RFC 8288 Link header into a rel -> URL map
 // (e.g. GitHub pagination: `<https://api/x?page=2>; rel="next"` -> {"next": "https://api/x?page=2"}).
 pub fn parse_link_header(value string) map[string]string {
 	mut res := map[string]string{}
-	for part in value.split(',') {
-		segs := part.split(';')
+	for part in split_outside(value, `,`) {
+		segs := split_outside(part, `;`)
 		if segs.len < 2 {
 			continue
 		}
 		url := segs[0].trim_space().trim('<>')
 		for seg in segs[1..] {
 			kv := seg.trim_space()
-			if kv.starts_with('rel=') {
+			if kv.to_lower().starts_with('rel=') {
 				for rel in kv[4..].trim('"').split(' ') {
 					if rel.len > 0 {
 						res[rel] = url

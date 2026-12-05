@@ -42,6 +42,13 @@ pub fn parallel_try_map[T, R](items []T, worker_count int, mapper fn (T) !R) ![]
 	} else {
 		worker_count
 	}
+	if workers == 1 {
+		r := worker_try_map[T, R](items, mapper)
+		if !r.ok {
+			return error(r.err)
+		}
+		return r.vals
+	}
 	chunk_size := (items.len + workers - 1) / workers
 	mut threads := []thread TryChunk[R]{}
 	mut start := 0
@@ -104,6 +111,9 @@ fn run_into[T](ch chan T, f fn () T) {
 // does not finish within `timeout`. Note: a timed-out task keeps running in the
 // background (threads cannot be killed safely); make `f` cooperative if that matters.
 pub fn with_timeout[T](timeout time.Duration, f fn () T) !T {
+	if timeout <= 0 {
+		return error('operation timed out after ${timeout}')
+	}
 	ch := chan T{cap: 1}
 	spawn run_into[T](ch, f)
 	select {

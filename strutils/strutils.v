@@ -164,7 +164,7 @@ pub fn pad_left(s string, width int, pad_char string) string {
 		return '${s:(width)}'
 	}
 	needed := width - runes_len
-	fill := if pad_char.len > 0 { pad_char } else { ' ' }
+	fill := if pad_char.len > 0 { pad_char.runes()[0].str() } else { ' ' }
 	return fill.repeat(needed) + s
 }
 
@@ -179,7 +179,7 @@ pub fn pad_right(s string, width int, pad_char string) string {
 		return '${s:(-width)}'
 	}
 	needed := width - runes_len
-	fill := if pad_char.len > 0 { pad_char } else { ' ' }
+	fill := if pad_char.len > 0 { pad_char.runes()[0].str() } else { ' ' }
 	return s + fill.repeat(needed)
 }
 
@@ -192,7 +192,7 @@ pub fn pad_center(s string, width int, pad_char string) string {
 	total_padding := width - runes_len
 	left_padding := total_padding / 2
 	right_padding := total_padding - left_padding
-	fill := if pad_char.len > 0 { pad_char } else { ' ' }
+	fill := if pad_char.len > 0 { pad_char.runes()[0].str() } else { ' ' }
 	return fill.repeat(left_padding) + s + fill.repeat(right_padding)
 }
 
@@ -301,7 +301,7 @@ pub fn collapse_whitespace(s string) string {
 
 // word_wrap wraps text to a maximum line width.
 pub fn word_wrap(s string, width int) string {
-	if width <= 0 || s.len <= width {
+	if width <= 0 || s.runes().len <= width {
 		return s
 	}
 	word_list := s.fields()

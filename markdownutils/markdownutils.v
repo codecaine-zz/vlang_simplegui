@@ -79,12 +79,23 @@ fn safe_url(u string, opts Options) string {
 
 fn find_closing(s string, from int, delim string) int {
 	mut i := from
+	mut depth := 0
 	for i <= s.len - delim.len {
 		if s[i] == `\\` {
 			i += 2
 			continue
 		}
+		if delim == ']' && s[i] == `[` {
+			depth++
+			i++
+			continue
+		}
 		if s[i..].starts_with(delim) {
+			if delim == ']' && depth > 0 {
+				depth--
+				i++
+				continue
+			}
 			return i
 		}
 		i++
@@ -215,6 +226,7 @@ pub fn inline(s string, opts Options) string {
 			}
 		}
 		// Strong / emphasis / strikethrough
+		mut matched := false
 		for d in ['**', '__', '~~', '*', '_'] {
 			if s[i..].starts_with(d) && i + d.len < s.len && s[i + d.len] != ` ` {
 				// Intraword underscores are literal (snake_case_words).
@@ -231,11 +243,13 @@ pub fn inline(s string, opts Options) string {
 
 					sb.write_string('<${tag}>${inline(s[i + d.len..end], opts)}</${tag}>')
 					i = end + d.len
-					unsafe {
-						goto next
-					}
+					matched = true
+					break
 				}
 			}
+		}
+		if matched {
+			continue
 		}
 		match c {
 			`&` { sb.write_string('&amp;') }
@@ -246,7 +260,6 @@ pub fn inline(s string, opts Options) string {
 		}
 
 		i++
-		next:
 	}
 	return sb.str()
 }
@@ -518,14 +531,18 @@ fn render_blocks(lines []string, opts Options, mut sb strings.Builder, mut ids m
 pub fn headings(md string) []Heading {
 	mut out := []Heading{}
 	mut ids := map[string]int{}
-	mut in_code := false
+	mut fence := ''
 	for line in md.split_into_lines() {
 		t := line.trim_space()
-		if t.starts_with('```') || t.starts_with('~~~') {
-			in_code = !in_code
-			continue
-		}
-		if in_code {
+		if fence == '' {
+			if t.starts_with('```') || t.starts_with('~~~') {
+				fence = t[..3]
+				continue
+			}
+		} else {
+			if t.starts_with(fence) {
+				fence = ''
+			}
 			continue
 		}
 		if level, text := heading_of(t) {

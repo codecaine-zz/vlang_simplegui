@@ -5,7 +5,7 @@ Build real, native Cocoa desktop apps in [V](https://vlang.io) with a beginner-f
 ![Platform: macOS](https://img.shields.io/badge/platform-macOS-blue)
 ![Language: V](https://img.shields.io/badge/language-V-4f87c4)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Controls: 115+](https://img.shields.io/badge/controls-115%2B-00e5ff)
+![Controls: 180+](https://img.shields.io/badge/controls-180%2B-00e5ff)
 ![Themes: 50+ Curated & FX](https://img.shields.io/badge/themes-50%2B%20FX-f43f5e)
 ![Demos: 140+](https://img.shields.io/badge/demos-140%2B-orange)
 ![RAD Studio: Visual Designer Included](https://img.shields.io/badge/RAD%20Designer-Included-8A2BE2)
@@ -24,7 +24,6 @@ Welcome! All documentation in this repository is organized so you can find anyth
 | **📘 Complete GUI Controls & Window API** | Every `win.add_*` control, chart, 4D shader, Smart House widget, dialog, layout container, and event callback with examples. | [**`docs/API.md`**](docs/API.md) |
 | **🎨 50 Built-In Themes & Custom Themes Vault** | 18 Classic Studio Themes, 12 Flagship FX Themes, 20 Hardware-Tiered Custom Themes (`low` · `medium` · `high` · `ultra`), and 18 US Holiday Themes with 1-click `CCFM1:` share codes. | [**`custom_themes/README.md`**](custom_themes/README.md) • [**Style Guide**](custom_themes/THEME_DESIGN_STYLE_GUIDE.md) |
 | **🔥 God-Mode, GOAT 4D Shaders & Qt 6 Smart House** | Live 4D Tesseract shaders, particle fireworks, hologram foil cards, 16-preset procedural PCM synth SFX, Qt 6 Smart House floorplan, and digital cockpit gauges. | [God-Mode Showcase Section](#god-mode-goat-4d-shaders-procedural-synth-audio--qt-6-smart-house-studio) • [`docs/API.md` §24](docs/API.md#24-god-mode-goat-4d-shaders-procedural-synth-audio--qt-6-smart-house--digital-cockpit-suite) |
-| **🎬 Video Tutorials & M4 Ultra 6K YouTube Short** | Narrated 9:16 Vertical YouTube Short (`0:57` & `1:14`) and 16:9 Widescreen Tour recorded on Apple Mac Studio M4 Ultra (`6K 120Hz`) with full chapter timestamps. | [Video Tutorials & Timestamps](#video-tutorials--m4-ultra-6k-120hz-youtube-short-with-timestamps) • [**`youtube_production/`**](youtube_production/VLANG_SIMPLEGUI_SHORT_TUTORIAL_NOTES.md) |
 | **🎨 Drag-and-Drop RAD Visual UI Designer** | Build forms visually like Delphi / Visual Basic (`tools/ui_designer.v` & `examples/rad_studio.v`), inspect properties, and generate V or HTML5 code in 1 click. | [RAD Visual UI Designer](#rad-visual-ui-designer--code-studio) • [`docs/API.md` §18](docs/API.md#18-rad-visual-ui-designer--code-generator-api) |
 | **🖥️ 47 Native Desktop Studio Workstations** | Ready-to-run GUI apps for FFmpeg, ImageMagick, JQ, SQLite, Docker, Homebrew, Nmap, Regex, Calculus, Statistics, and more. | [**`applications/README.md`**](applications/README.md) |
 | **⌨️ SimpleCLI & 49 Console Applications** | Build zero-GUI terminal tools with flags, tables, spinners, and prompts, or run any of the 49 included CLI tools. | [**`CLI_API.md`**](CLI_API.md) • [**`cli_apps/README.md`**](cli_apps/README.md) |
@@ -42,7 +41,6 @@ Welcome! All documentation in this repository is organized so you can find anyth
 - [Features](#features)
 - [🎨 RAD Visual UI Designer & Code Studio](#rad-visual-ui-designer--code-studio)
 - [🔥 God-Mode, GOAT 4D Shaders, Procedural Synth Audio & Qt 6 Smart House Studio](#god-mode-goat-4d-shaders-procedural-synth-audio--qt-6-smart-house-studio)
-- [🎬 Video Tutorials & M4 Ultra 6K 120Hz YouTube Short (With Timestamps)](#video-tutorials--m4-ultra-6k-120hz-youtube-short-with-timestamps)
 - [Platform Support Matrix](#platform-support-matrix)
 - [Installation](#installation)
 - [Quick start](#quick-start)
@@ -106,10 +104,11 @@ If you are new to programming or desktop app creation, here are simple definitio
   - Flexbox containers (`win.begin_flex_box` / `win.end_flex_box` and `win.flex_box(...)`) supporting `row`/`column` directions, main-axis justification (`start`, `center`, `end`, `space_between`, `space_around`, `fill`), and cross-axis alignment (`start`, `center`, `end`, `stretch`).
   - Native Cocoa `containerStack` backend supporting arbitrary nested container hierarchies (Grid inside Flexbox inside Cards).
   - Explicit control alignment modifiers (`.align_left()`, `.align_center()`, `.align_right()`, `.align_top()`, `.align_bottom()`) and fill expansion (`.expand_fill()`).
-- **115+ Native macOS, Super & God-Mode Controls**:
+- **180+ Native macOS, Pro Studio, Avionics, Enterprise BI, Super & God-Mode Controls**:
   - **Standard Controls**: Labels, text inputs, password fields, scrollable text areas, push buttons, checkboxes, radio groups, dropdowns, segmented controls, search fields, sliders, steppers, progress bars, and image boxes.
   - **Rich macOS Widgets**: `NSComboBox` (editable combo box with suggestions), `NSLevelIndicator` & Star Ratings, `NSTokenField` (bubble tag editor), `NSPathControl` (interactive breadcrumb path navigator), `PDFView`, `AVPlayerView`, `MTKView`, `MKMapView`, `NSBrowser` (Miller columns), `NSCollectionView`, `NSDatePicker` calendar, custom drawing canvas, and Activity Loading Spinners.
-  - **Scientific, Financial & Audio Visualization Widgets**: Gantt charts (`add_gantt_chart`), Funnel charts (`add_funnel_chart`), Candlestick charts (`add_candlestick_chart`), Radar charts (`add_radar_chart`), Bullet charts (`add_bullet_chart`), Waterfall charts (`add_waterfall_chart`), Sankey energy/flow diagrams (`add_sankey_chart`), Donut gauges (`add_donut_chart`), Multi-band Equalizers (`add_equalizer`), Stereo VU Meters (`add_vu_meter`), 2D XY Pads (`add_xy_pad`), Interactive Piano / MIDI Keyboards (`add_piano_keyboard`), 16-Step Drum & Synth Matrix Sequencers (`add_step_sequencer`), and Interactive Stopwatches (`add_stopwatch`).
+  - **Scientific, Financial, Statistical & Audio Visualization Widgets**: Gantt charts (`add_gantt_chart`), Funnel charts (`add_funnel_chart`), Candlestick charts (`add_candlestick_chart`), Radar charts (`add_radar_chart`), Bullet charts (`add_bullet_chart`), Waterfall charts (`add_waterfall_chart`), Sankey energy/flow diagrams (`add_sankey_chart`), Squarified Treemaps (`add_treemap_chart`), Box-and-Whisker Quartile Plots (`add_box_plot_chart`), 2x2 Quadrant / Magic Matrix Scatter Charts (`add_quadrant_chart`), Donut gauges (`add_donut_chart`), Multi-band Equalizers (`add_equalizer`), Stereo VU Meters (`add_vu_meter`), 2D XY Pads (`add_xy_pad`), Interactive Piano / MIDI Keyboards (`add_piano_keyboard`), 16-Step Drum & Synth Matrix Sequencers (`add_step_sequencer`), and Interactive Stopwatches (`add_stopwatch`).
+  - **🎬 Pro Video/Audio NLE Studio, Aerospace Avionics, Profiler & Enterprise BI Controls (Sections 46–69)**: Before/After Split Image Comparison Slider (`add_image_compare_slider`), Procedural QR Code Matrix Generator (`add_qr_code`), Rich Text / WYSIWYG Markdown Toolbar Editor (`add_rich_text_editor`), Multi-Select Checkable Tag Box (`add_multi_select`), Multi-File Upload Progress Queue (`add_file_upload_list`), 3D Coverflow / Card Carousel (`add_carousel`), CPU/GPU Call-Stack Flame Graph Profiler (`add_flame_graph`), Multi-Track Video NLE Timeline & Keyframe Dope Sheet (`add_video_timeline`), Cubic Bezier Animation & LUT Curve Editor (`add_curve_editor`), Multi-Channel DAW Mixing Console Strip (`add_mixer_channel_strip`), Waterfall FFT Audio/RF Spectrogram (`add_spectrogram`), Aerospace 3-Axis Attitude Indicator / Artificial Horizon NavBall (`add_attitude_indicator`), Day/Week Time-Blocking Schedule Planner (`add_schedule_planner`), Radial Mind-Map Concept Graph (`add_mind_map`), Database Entity-Relationship (ERD) Schema Canvas (`add_er_diagram`), Visual AND/OR SQL Filter Query Builder (`add_query_builder`), Global Geo-Map & Live Network Traffic Arcs (`add_world_map_traffic`), Dual-Stick Gamepad / Robotics Controller Telemetry (`add_gamepad_controller`), Multi-Core CPU/GPU Die Utilization & Thermal Heatmap (`add_cpu_core_map`), Radial Pie Command Menu (`add_radial_menu`), and Interactive BI Cross-Tab Pivot Table (`add_pivot_table`), plus 6 new rapid form row builders (`add_form_multi_select`, `add_form_file_picker`, `add_form_pin_code`, `add_form_date_range`, `add_form_tag_input`, `add_form_knob`).
   - **🔥 God-Mode, GOAT 4D Shaders, Particle Physics & Qt 6 Smart House / Cockpit Controls**: Real-time 4D/3D Shader Canvas (`add_shader_canvas` with 6 presets: `'tesseract_4d'`, `'plasma_reactor'`, `'synthwave_horizon'`, `'audio_spectrum_3d'`, `'black_hole_singularity'`, `'neural_plexus'`), Particle Physics & Fireworks Emitter (`add_particle_emitter`), 3D Hologram Foil Cards (`add_hologram_card`), Multi-Harmonic Waveform & Lissajous Synthesizer (`add_waveform_synthesizer`), Cyberpunk Chromatic Glitch Banners (`add_glitch_banner`), Sculpted 3D Folder Grids (`add_themed_folder_grid`), Qt 6 Smart House Domotics Floorplan (`add_smart_house_floorplan`), Qt 6 Smart Climate Thermostat (`add_smart_thermostat`), Qt 6 Automotive/Aerospace Digital Cockpit Cluster (`add_cockpit_cluster`), Visual Node Graph / Blueprint Shader Editor (`add_node_graph`), Real-Time 3D Wireframe/Shaded Mesh Viewport (`add_mesh_viewport_3d`), Sweeping Polar Radar / Sonar / RF Smith Scope (`add_polar_radar_sonar`), Digital Logic Analyzer (`add_logic_analyzer`), Sci-Fi Nixie Tube & Plasma Counter Display (`add_nixie_display`), and Studio Color Wheel & Vectorscope Harmonies (`add_color_wheel`).
   - **🔊 Built-In Zero-File Procedural Sound Effects & Synth Engine**: Real-time 44.1 kHz 16-bit PCM synthesizer (`play_sfx`, `play_synth_tone`, `play_piano_note`) with 16 built-in presets (`'cyber_click'`, `'neon_hover'`, `'laser_pulse'`, `'power_up'`, `'supernova_boom'`, `'quantum_warp'`, `'success_chime'`, `'error_buzz'`, `'radar_ping'`, `'synth_chord'`, `'coin_pickup'`, `'mech_key'`, `'smart_home_chime'`, `'thermostat_tick'`, `'engine_rev'`, `'glitch_zap'`).
   - **Developer, Productivity & Dashboard Controls**: Breadcrumb bars, keyboard shortcut recorders, line & area charts, circular progress gauges, property inspector grids, color swatches/wells, editable spreadsheet-style grids, tree views, code editors & macOS Code Studio, timeline event feeds, badges, avatar cards, avatar groups, stat cards, notice banners, split buttons, tag clouds, tag inputs, OTP inputs, command bars, Kanban boards, chat views, notification lists, pricing cards, comparison cards/tables, checkout steps, cron editors, regex testers, hex viewers, password strength meters, signature pads, number spinners, org charts, mini calendars, empty states, skeleton loaders, segmented progress bars, split views, popovers, folder tiles, wizard steppers, status indicators, metric meters, system tray status items, collapsible sections, titlebar toolbar items, WebKit HTML preview panels, and drag-and-drop file drop zones.
@@ -283,44 +282,6 @@ v run examples/rad_studio.v
 ![GOAT Omega Pantheon 4D Tesseract Shader Showcase](screenshots/goat_omega_tesseract.png)
 
 ![GOAT Prism Plasma Reactor & Particle Physics Showcase](screenshots/goat_prism_plasma_reactor.png)
-
----
-
-<a id="video-tutorials--m4-ultra-6k-120hz-youtube-short-with-timestamps"></a>
-
-## 🎬 Video Tutorials & M4 Ultra 6K 120Hz YouTube Short (With Timestamps)
-
-All narrated video tours and YouTube Shorts are stored in [`youtube_production/`](youtube_production/) and can be regenerated at any time via [`scripts/build_youtube_short.ts`](scripts/build_youtube_short.ts) (`bun scripts/build_youtube_short.ts`). Every video features broadcast-mastered `-16 LUFS` neural narration mixed with authentic **SimpleGUI 44.1 kHz 16-bit procedural PCM sound effects** (`power_up`, `smart_home_chime`, `engine_rev`, `supernova_boom`, `synth_chord`, `quantum_warp`) and is marked with our reference workstation:
-
-> **Workstation Hardware Mark:** `🍎 Mac Studio M4 Ultra · 32c CPU · 80c GPU · 192GB Unified · Pro Display XDR 6K 120Hz`
-
-### 📼 Included Video Files & Upload Notes
-
-| Video / Companion File | Format & Resolution | Duration | Description |
-| :--- | :--- | :--- | :--- |
-| [**`youtube_production/vlang_simplegui_youtube_short_under60s_9x16.mp4`**](youtube_production/vlang_simplegui_youtube_short_under60s_9x16.mp4) | Vertical `9:16` (`1080×1920` @ 30fps) | **`0:57`** (`<60s`) | Strict under-60-second Vertical YouTube Short hitting all 6 major points at high velocity. |
-| [**`youtube_production/vlang_simplegui_youtube_short_9x16.mp4`**](youtube_production/vlang_simplegui_youtube_short_9x16.mp4) | Vertical `9:16` (`1080×1920` @ 30fps) | **`1:14`** | Standard-pace Vertical YouTube Short with full uncropped Retina windows and dual callout cards. |
-| [**`youtube_production/vlang_simplegui_short_tutorial.mp4`**](youtube_production/vlang_simplegui_short_tutorial.mp4) | Widescreen `16:9` (`1920×1080` @ 30fps) | **`1:14`** | Desktop Widescreen Short Tour with primary + companion Retina viewports and hardware lower-third strip. |
-| [**`youtube_production/VLANG_SIMPLEGUI_SHORT_TUTORIAL_NOTES.md`**](youtube_production/VLANG_SIMPLEGUI_SHORT_TUTORIAL_NOTES.md) | Markdown Guide | — | Ready-to-copy YouTube Title, Description, Workstation Specs, Chapters, and Tags. |
-
-### ⏱️ Chapter Timestamps & Major Points Covered
-
-| Standard (`1:14`) | `<60s` Short (`0:57`) | Chapter Title | Key Controls, Shaders & Features Demonstrated | Built-In PCM SFX Cue |
-| :--- | :--- | :--- | :--- | :--- |
-| **`0:00`** | **`0:00`** | **Native Vlang SimpleGUI + Webview RAD Studio on M4 Ultra 6K** | 115+ Native macOS Cocoa & God-Mode controls, 20 control categories, Grid/Flexbox auto-layout, 50 FX themes, 140+ demos, and 47 desktop workstations on Apple Silicon M4 Ultra (`120Hz ProMotion`). | `power_up` + `synth_chord` |
-| **`0:12`** | **`0:09`** | **Qt 6 Smart House Domotics, 270° HVAC Thermostat & 3D CAD** | Interactive 6-room architectural floorplan (`add_smart_house_floorplan`) with live luminaire circuits & kW telemetry, 270° rotary climate dial (`add_smart_thermostat`), 3D wireframe house CAD viewport (`add_mesh_viewport_3d`), and Solar-to-Powerwall Sankey flow (`add_sankey_chart`). | `smart_home_chime` + `thermostat_tick` |
-| **`0:24`** | **`0:18`** | **Automotive & Aerospace Digital Cockpit, LiDAR Radar & Nixie Chrono** | Twin-dial 228 MPH speedometer + 7,600 RPM tachometer cluster (`add_cockpit_cluster`) with ADAS 3D lane corridor & G-force meter, sweeping Polar LiDAR Radar (`add_polar_radar_sonar`), 8-channel SPI/I2C Logic Analyzer (`add_logic_analyzer`), and Vacuum Nixie Tube Chrono (`add_nixie_display`). | `engine_rev` + `radar_ping` |
-| **`0:36`** | **`0:28`** | **GOAT 4D Tesseract Shaders, Particle Physics & 50 Ultra FX Themes** | 6 real-time mathematical shaders (`tesseract_4d`, `plasma_reactor`, `synthwave_horizon`, `audio_spectrum_3d`, `black_hole_singularity`, `neural_plexus`), 72-particle supernova bursts (`add_particle_emitter`), 3D iridescent hologram foil cards (`add_hologram_card`), 5-layer sculpted 3D folders (`add_themed_folder_grid`), and 1600-nit Display-P3 HDR/EDR. | `supernova_boom` |
-| **`0:49`** | **`0:37`** | **Built-In 16-Preset Procedural PCM Synth, MIDI Piano & 16-Step Sequencer** | Zero-dependency 44.1 kHz 16-bit PCM audio synthesizer (`play_sfx`, `play_synth_tone`, `play_piano_note`), playable 2-octave MIDI piano keyboard (`add_piano_keyboard`), 4×16 drum & synth matrix sequencer (`add_step_sequencer`), Bezier visual node graph (`add_node_graph`), and studio vectorscope color wheel (`add_color_wheel`). | `synth_chord` + `cyber_click` |
-| **`1:02`** | **`0:48`** | **Integrated `vlang_webview_rad_studio`, Drag & Drop IDE & 47 Workstations** | Visual WYSIWYG form designer (`examples/rad_studio.v` & `examples/webview_rad_studio.v`) with 70+ controls, 17 presets, and 1-click export to native V Cocoa or standalone HTML5/WebView apps, plus 47 studio workstations (FFmpeg, Docker, SQLite, Crypto, Media Hub, Task Manager) and 49 CLI tools. | `quantum_warp` + `success_chime` |
-
-### 📸 Video Tutorial Preview Frames (`9:16` Vertical & `16:9` Widescreen)
-
-| 9:16 Scene 2 — Qt 6 Smart House & 270° HVAC Dial | 9:16 Scene 3 — 228 MPH Cockpit & Polar LiDAR | 9:16 Scene 4 — GOAT 4D Tesseract & Supernova FX |
-| :---: | :---: | :---: |
-| ![9:16 Smart House](screenshots/yt_short_9x16_smart_house.png) | ![9:16 Digital Cockpit](screenshots/yt_short_9x16_cockpit.png) | ![9:16 4D Shaders](screenshots/yt_short_9x16_shaders.png) |
-
-![16:9 Widescreen Tour — Integrated vlang_webview_rad_studio & Drag-and-Drop RAD Designer](screenshots/yt_short_16x9_webview.png)
 
 ---
 

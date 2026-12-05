@@ -94,6 +94,9 @@ pub fn assert_contains(haystack string, needle string, msg ...string) {
 
 // assert_in_delta verifies that a floating point number is within delta of expected.
 pub fn assert_in_delta(actual f64, expected f64, delta f64, msg ...string) {
+	if actual == expected && !math.is_nan(actual) && !math.is_nan(delta) && delta >= 0 {
+		return
+	}
 	diff := if actual > expected { actual - expected } else { expected - actual }
 	if math.is_nan(actual) || math.is_nan(expected) || math.is_nan(delta) || diff > delta {
 		custom := if msg.len > 0 { ': ' + msg.join(' ') } else { '' }

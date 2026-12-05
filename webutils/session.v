@@ -146,7 +146,11 @@ fn session_commit(mut c Context, mut st SessionStore, sid_in string, cfg Session
 			st.destroy(sid)
 		}
 		if cfg.cookie_name in c.cookies {
-			c.clear_cookie(cfg.cookie_name, domain: cfg.domain)
+			c.clear_cookie(cfg.cookie_name,
+				domain:    cfg.domain
+				secure:    cfg.secure
+				same_site: cfg.same_site
+			)
 		}
 		return
 	}
@@ -157,7 +161,11 @@ fn session_commit(mut c Context, mut st SessionStore, sid_in string, cfg Session
 	if c.sess.len == 0 {
 		if sid != '' && c.session_dirty {
 			st.destroy(sid)
-			c.clear_cookie(cfg.cookie_name, domain: cfg.domain)
+			c.clear_cookie(cfg.cookie_name,
+				domain:    cfg.domain
+				secure:    cfg.secure
+				same_site: cfg.same_site
+			)
 		}
 		return
 	}

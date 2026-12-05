@@ -13,9 +13,11 @@ mut:
 // Event carries a JavaScript-to-V RPC invocation context and JSON arguments.
 pub struct Event {
 pub:
-	instance C.webview_t
-	event_id &char
-	args     &char
+	instance     C.webview_t
+	event_id     &char
+	args         &char
+	event_id_str string
+	args_str     string
 }
 
 struct EvalContext {
@@ -192,7 +194,13 @@ pub fn (w &Webview) unbind(name string) {
 // bind exposes a V callback `func` as a global asynchronous JavaScript function `window.<name>(...)`.
 pub fn (w &Webview) bind[T](name string, func fn (&Event) T) {
 	C.webview_bind(w.w, &char(name.str), fn [w, func] [T](event_id &char, args &char, ctx voidptr) {
-		e := unsafe { &Event{w.w, event_id, args} }.async()
+		e := unsafe {
+			&Event{
+				instance: w.w
+				event_id: event_id
+				args:     args
+			}
+		}.async()
 		spawn fn [func, e] [T]() {
 			result := func(e)
 			e.return(result, .value)
@@ -203,7 +211,13 @@ pub fn (w &Webview) bind[T](name string, func fn (&Event) T) {
 // bind_opt exposes a fallible V callback `func` returning `!T` to JavaScript, rejecting the JS Promise on error.
 pub fn (w &Webview) bind_opt[T](name string, func fn (&Event) !T) {
 	C.webview_bind(w.w, &char(name.str), fn [w, func] [T](event_id &char, args &char, ctx voidptr) {
-		e := unsafe { &Event{w.w, event_id, args} }.async()
+		e := unsafe {
+			&Event{
+				instance: w.w
+				event_id: event_id
+				args:     args
+			}
+		}.async()
 		spawn fn [func, e] [T]() {
 			if result := func(e) {
 				e.return(result, .value)
@@ -218,7 +232,13 @@ pub fn (w &Webview) bind_opt[T](name string, func fn (&Event) !T) {
 // and resolves the JS promise directly with the parsed JSON value instead of double-quoting it.
 pub fn (w &Webview) bind_json(name string, func fn (&Event) string) {
 	C.webview_bind(w.w, &char(name.str), fn [w, func] (event_id &char, args &char, ctx voidptr) {
-		e := unsafe { &Event{w.w, event_id, args} }.async()
+		e := unsafe {
+			&Event{
+				instance: w.w
+				event_id: event_id
+				args:     args
+			}
+		}.async()
 		spawn fn [func, e] () {
 			result := func(e)
 			e.return_raw(result, .value)
@@ -229,7 +249,13 @@ pub fn (w &Webview) bind_json(name string, func fn (&Event) string) {
 // bind_json_opt binds a fallible callback returning a pre-encoded JSON string (`!string`) to JavaScript.
 pub fn (w &Webview) bind_json_opt(name string, func fn (&Event) !string) {
 	C.webview_bind(w.w, &char(name.str), fn [w, func] (event_id &char, args &char, ctx voidptr) {
-		e := unsafe { &Event{w.w, event_id, args} }.async()
+		e := unsafe {
+			&Event{
+				instance: w.w
+				event_id: event_id
+				args:     args
+			}
+		}.async()
 		spawn fn [func, e] () {
 			if result := func(e) {
 				e.return_raw(result, .value)

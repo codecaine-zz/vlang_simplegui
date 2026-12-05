@@ -589,13 +589,13 @@ fn main() {
 				out << line
 				continue
 			}
-			expr_part := if trimmed.contains(' = ') {
-				trimmed.all_before(' = ').trim_space()
+			expr_part := if trimmed.contains(' => ') {
+				trimmed.all_before(' => ').trim_space()
 			} else {
 				trimmed
 			}
 			res := eval_expr_fn(mut w, expr_part, 'Scratchpad')
-			out << expr_part + ' = ' + res
+			out << expr_part + ' => ' + res
 		}
 		w.set('txt_scratchpad', out.join('\n'))
 		w.toast('Evaluated all scratchpad lines!')

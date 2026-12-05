@@ -144,13 +144,19 @@ pub fn exec_stream(program string, args []string, on_line fn (line string, is_st
 // exec_with_timeout executes a command and kills it if it exceeds timeout_ms
 pub fn exec_with_timeout(program string, args []string, timeout_ms int) !ProcessResult {
 	mut p := os.new_process(program)
+	p.use_pgroup = true
 	p.set_args(args)
 	p.set_redirect_stdio()
 	p.run()
+	if p.err != '' {
+		p.close()
+		return error(p.err)
+	}
 
 	mut out := strings.new_builder(256)
 	mut errb := strings.new_builder(64)
-	start := time.now()
+	start := time.sys_mono_now()
+	timeout_ns := if timeout_ms > 0 { u64(timeout_ms) * 1_000_000 } else { u64(0) }
 	for p.is_alive() {
 		mut got := false
 		if p.is_pending(.stdout) {
@@ -161,8 +167,9 @@ pub fn exec_with_timeout(program string, args []string, timeout_ms int) !Process
 			errb.write_string(p.stderr_read())
 			got = true
 		}
-		elapsed := time.since(start).milliseconds()
-		if elapsed > timeout_ms {
+		now := time.sys_mono_now()
+		if now > start && (now - start) > timeout_ns {
+			p.signal_pgkill()
 			p.signal_kill()
 			p.wait()
 			p.close()

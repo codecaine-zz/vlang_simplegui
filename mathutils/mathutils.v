@@ -159,10 +159,13 @@ pub fn is_power_of_two(n u64) bool {
 	return n > 0 && (n & (n - 1)) == 0
 }
 
-// next_power_of_two returns the smallest power of two greater than or equal to n.
+// next_power_of_two returns the smallest power of two greater than or equal to n (or 0 on overflow).
 pub fn next_power_of_two(n u64) u64 {
 	if n == 0 {
 		return 1
+	}
+	if n > (u64(1) << 63) {
+		return 0
 	}
 	mut v := n - 1
 	v |= v >> 1

@@ -6,10 +6,11 @@ import time
 // quote_arg escapes a string so that it can be safely used as a single shell argument.
 // Uses strict POSIX single-quote wrapping: wraps in '...' and replaces internal ' with '\''.
 pub fn quote_arg(s string) string {
-	if s == '' {
+	clean := s.replace('\x00', '')
+	if clean == '' {
 		return "''"
 	}
-	return "'" + s.replace("'", "'\\''") + "'"
+	return "'" + clean.replace("'", "'\\''") + "'"
 }
 
 // quote_path validates that a path does not contain null bytes and safely quotes it.

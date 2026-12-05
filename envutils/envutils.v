@@ -298,44 +298,5 @@ fn is_env_char(r rune) bool {
 
 // expand_env replaces ${VAR} or $VAR in the input string with their corresponding environment variable values.
 pub fn expand_env(input string) string {
-	if !input.contains('\$') {
-		return input
-	}
-	mut sb := strings.new_builder(input.len + 16)
-	runes := input.runes()
-	mut i := 0
-	for i < runes.len {
-		if runes[i] == `$` && i + 1 < runes.len {
-			if runes[i + 1] == `{` {
-				// ${VAR} syntax
-				mut closing := -1
-				for j in (i + 2) .. runes.len {
-					if runes[j] == `}` {
-						closing = j
-						break
-					}
-				}
-				if closing != -1 {
-					sb.write_string(lookup_braced(runes[i + 2..closing].string(), env_lookup))
-					i = closing + 1
-					continue
-				}
-			} else {
-				// $VAR syntax
-				mut j := i + 1
-				for j < runes.len && is_env_char(runes[j]) {
-					j++
-				}
-				if j > i + 1 {
-					var_name := runes[i + 1..j].string()
-					sb.write_string(os.getenv(var_name))
-					i = j
-					continue
-				}
-			}
-		}
-		sb.write_rune(runes[i])
-		i++
-	}
-	return sb.str()
+	return expand_with(input, os.environ())
 }

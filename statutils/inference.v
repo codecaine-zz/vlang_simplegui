@@ -211,6 +211,9 @@ fn betacf(a f64, b f64, x f64) f64 {
 
 // stats_incomplete_beta returns the regularized incomplete beta function I_x(a, b).
 pub fn stats_incomplete_beta(x f64, a f64, b f64) f64 {
+	if a <= 0.0 || b <= 0.0 || math.is_nan(x) || math.is_nan(a) || math.is_nan(b) {
+		return math.nan()
+	}
 	if x <= 0 {
 		return 0
 	}

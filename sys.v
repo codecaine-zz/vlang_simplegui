@@ -1465,7 +1465,7 @@ pub fn (win &SimpleWindow) zip_directory(dir_path string, zip_path string) !&Sim
 	}
 	parent := os.dir(abs_dir)
 	base := os.base(abs_dir)
-	target_zip := os.real_path(zip_path)
+	target_zip := if os.exists(zip_path) { os.real_path(zip_path) } else { os.abs_path(zip_path) }
 	output, code := win.exec('cd ${quote_path(parent)} && zip -r ${quote_path(target_zip)} ${quote_arg(base)}')
 	if code != 0 {
 		return error('Failed to create zip archive: ${output}')
@@ -1493,7 +1493,8 @@ pub fn (win &SimpleWindow) create_temp_file(prefix string, suffix string) !strin
 	safe_prefix := sanitize_filename(prefix)
 	safe_suffix := sanitize_filename(suffix)
 	rand_num := time.now().unix_nano()
-	file_name := '${safe_prefix}_${os.getpid()}_${rand_num}${safe_suffix}'
+	rand_tok := rand_string(8)
+	file_name := '${safe_prefix}_${os.getpid()}_${rand_num}_${rand_tok}${safe_suffix}'
 	temp_path := os.join_path(os.temp_dir(), file_name)
 	os.write_file(temp_path, '')!
 	$if !windows {
@@ -1506,7 +1507,8 @@ pub fn (win &SimpleWindow) create_temp_file(prefix string, suffix string) !strin
 pub fn (win &SimpleWindow) create_temp_dir(prefix string) !string {
 	safe_prefix := sanitize_filename(prefix)
 	rand_num := time.now().unix_nano()
-	dir_name := '${safe_prefix}_${os.getpid()}_${rand_num}'
+	rand_tok := rand_string(8)
+	dir_name := '${safe_prefix}_${os.getpid()}_${rand_num}_${rand_tok}'
 	temp_path := os.join_path(os.temp_dir(), dir_name)
 	os.mkdir_all(temp_path)!
 	$if !windows {
@@ -1518,13 +1520,13 @@ pub fn (win &SimpleWindow) create_temp_dir(prefix string) !string {
 // sha256_file calculates the SHA256 hexadecimal hash digest of a file.
 pub fn (win &SimpleWindow) sha256_file(path string) !string {
 	bytes := os.read_bytes(path)!
-	return sha256.hexhash(bytes.bytestr())
+	return sha256.sum(bytes).hex()
 }
 
 // md5_file calculates the MD5 hexadecimal hash digest of a file.
 pub fn (win &SimpleWindow) md5_file(path string) !string {
 	bytes := os.read_bytes(path)!
-	return md5.hexhash(bytes.bytestr())
+	return md5.sum(bytes).hex()
 }
 
 // get_screen_count returns the number of active displays connected to the machine.

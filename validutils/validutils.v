@@ -90,6 +90,9 @@ pub fn validate_url(url string) bool {
 		return false
 	}
 	mut authority := after_proto.split('/')[0].split('?')[0].split('#')[0]
+	if authority.count('@') > 1 {
+		return false
+	}
 	if authority.contains('@') {
 		authority = authority.all_after_last('@')
 	}

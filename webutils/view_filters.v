@@ -452,10 +452,11 @@ fn strings_fixed(x f64, n int) string {
 	} else {
 		n
 	}
-	if math.is_nan(x) || math.is_inf(x, 0) || math.abs(x) >= 1e15 {
+	pf := math.pow(10, f64(digits))
+	if math.is_nan(x) || math.is_inf(x, 0) || math.abs(x) >= 1e15 || math.abs(x) * pf >= 9e15 {
 		return fmt_num(x)
 	}
-	p := i64(math.pow(10, f64(digits)))
+	p := i64(pf)
 	scaled := i64(math.round(math.abs(x) * f64(p)))
 	whole := scaled / p
 	sign := if x < 0 && scaled != 0 { '-' } else { '' }

@@ -14,6 +14,12 @@ pub struct ControlSpec {
 pub mut:
 	id               string
 	control_type     string // 'button', 'label', 'input', 'password', 'textarea', 'checkbox', 'switch', 'slider', 'mode', 'number', 'date', 'color', 'progress', 'image', 'table', 'panel', 'radio', 'divider', 'badge', 'search'
+	parent_id        string
+	layout_mode      string // '', 'row', 'grid', 'flex_box', 'group_box', 'tabs', 'split_view', 'collapsible'
+	grid_cols        int
+	expand_fill      bool
+	min_width        int
+	max_width        int
 	x                int
 	y                int
 	width            int
@@ -30,8 +36,8 @@ pub mut:
 	min_val          int
 	max_val          int
 	value            int
-	enabled          bool
-	visible          bool
+	enabled          bool = true
+	visible          bool = true
 	checked          bool
 	locked           bool
 	tab_order        int
@@ -103,6 +109,51 @@ fn sanitize_v_ident(s string) string {
 }
 
 fn write_single_control_v_code(mut sb strings.Builder, c ControlSpec) {
+	write_single_control_v_code_indented(mut sb, c, 1)
+}
+
+fn write_single_control_v_code_indented(mut sb strings.Builder, c ControlSpec, indent int) {
+	pad := '\t'.repeat(if indent > 0 { indent } else { 1 })
+	mut call_sb := strings.new_builder(256)
+	write_control_add_call_v_code(mut call_sb, c)
+	call_line := call_sb.str().trim_left('\t')
+	sb.write_string('${pad}${call_line}')
+	if c.expand_fill && c.control_type != 'divider' {
+		sb.write_string('${pad}\t.expand_fill()\n')
+	}
+
+	eff_w := effective_control_width(c)
+	if eff_w > 0 {
+		sb.write_string("${pad}win.set_control_width('${escape_v_str(c.id)}', ${eff_w})\n")
+	}
+	if c.height > 0 {
+		sb.write_string("${pad}win.set_control_height('${escape_v_str(c.id)}', ${c.height})\n")
+	}
+	if c.font_size > 0 && c.font_size != 13 {
+		sb.write_string("${pad}win.set_control_font_size('${escape_v_str(c.id)}', ${c.font_size})\n")
+	}
+	if c.font_color.len > 0 && c.font_color != '#ffffff' {
+		sb.write_string("${pad}win.set_control_font_color('${escape_v_str(c.id)}', '${escape_v_str(c.font_color)}')\n")
+	}
+	if c.background_color.len > 0 && c.background_color != '#1e293b' {
+		sb.write_string("${pad}win.set_control_background_color('${escape_v_str(c.id)}', '${escape_v_str(c.background_color)}')\n")
+	}
+	if !c.enabled {
+		sb.write_string("${pad}win.set_control_enabled('${escape_v_str(c.id)}', false)\n")
+	}
+	if !c.visible {
+		sb.write_string("${pad}win.set_control_visible('${escape_v_str(c.id)}', false)\n")
+	}
+	if c.tooltip.len > 0 {
+		clean_tooltip := escape_v_str(c.tooltip)
+		sb.write_string("${pad}win.set_tooltip('${escape_v_str(c.id)}', '${clean_tooltip}')\n")
+	}
+	if c.cursor.len > 0 && c.cursor != 'default' {
+		sb.write_string("${pad}win.set_control_cursor('${escape_v_str(c.id)}', '${escape_v_str(c.cursor)}')\n")
+	}
+}
+
+fn write_control_add_call_v_code(mut sb strings.Builder, c ControlSpec) {
 	clean_text := escape_v_str(c.text)
 	match c.control_type {
 		'button' {
@@ -446,45 +497,382 @@ fn write_single_control_v_code(mut sb strings.Builder, c ControlSpec) {
 				175
 			}})\n")
 		}
+		'image_compare_slider' {
+			sb.write_string("\twin.add_image_compare_slider('${c.id}', 'RAW SDR', 'HDR MASTER', ${if c.value > 0 {
+				c.value
+			} else {
+				50
+			}}, ${if c.height > 0 { c.height } else { 140 }})\n")
+		}
+		'qr_code' {
+			sb.write_string("\twin.add_qr_code('${c.id}', '${if clean_text != '' {
+				clean_text
+			} else {
+				'https://vlang.io'
+			}}', 'SCAN QR', ${if c.height > 0 { c.height } else { 150 }})\n")
+		}
+		'rich_text_editor' {
+			sb.write_string("\twin.add_rich_text_editor('${c.id}', 'Document.md', '${clean_text}', ${if c.height > 0 {
+				c.height
+			} else {
+				150
+			}})\n")
+		}
+		'multi_select' {
+			sb.write_string("\twin.add_multi_select('${c.id}', '${clean_text}', ['macOS', 'Metal', 'WebGPU', 'CoreAudio'], ['macOS', 'Metal'])\n")
+		}
+		'file_upload_list' {
+			sb.write_string("\twin.add_file_upload_list('${c.id}', '${clean_text}', ['shader_pack.metal', 'telemetry.parquet'], ['4.2 MB', '18.6 MB'], [100.0, 68.0], ${if c.height > 0 {
+				c.height
+			} else {
+				150
+			}})\n")
+		}
+		'carousel' {
+			sb.write_string("\twin.add_carousel('${c.id}', ['4D Shaders', 'Audio DAW', 'Avionics HUD'], ['Real-Time Raymarch', 'Multi-Track Console', 'NavBall Telemetry'], ['#ec4899', '#38bdf8', '#22c55e'], 0, ${if c.height > 0 {
+				c.height
+			} else {
+				155
+			}})\n")
+		}
+		'treemap_chart' {
+			sb.write_string("\twin.add_treemap_chart('${c.id}', '${clean_text}', ['Core Engine', 'Metal Shaders', 'Audio DSP', 'Charts'], [42.0, 28.0, 18.0, 12.0], ['#3b82f6', '#8b5cf6', '#ec4899', '#10b981'], ${if c.height > 0 {
+				c.height
+			} else {
+				155
+			}})\n")
+		}
+		'box_plot_chart' {
+			sb.write_string("\twin.add_box_plot_chart('${c.id}', '${clean_text}', [simplegui.BoxPlotSeries{label: 'US-East', min: 8.0, q1: 18.0, median: 26.0, q3: 38.0, max: 54.0}, simplegui.BoxPlotSeries{label: 'EU-West', min: 12.0, q1: 24.0, median: 34.0, q3: 48.0, max: 68.0}], ${if c.height > 0 {
+				c.height
+			} else {
+				155
+			}})\n")
+		}
+		'quadrant_chart' {
+			sb.write_string("\twin.add_quadrant_chart('${c.id}', '${clean_text}', 'Completeness of Vision', 'Ability to Execute', [simplegui.QuadrantPoint{label: 'SimpleGUI', x_pct: 88.0, y_pct: 92.0, radius: 11.0, color: '#22c55e'}, simplegui.QuadrantPoint{label: 'Legacy UI', x_pct: 35.0, y_pct: 45.0, radius: 8.0, color: '#f59e0b'}], ${if c.height > 0 {
+				c.height
+			} else {
+				170
+			}})\n")
+		}
+		'flame_graph' {
+			sb.write_string("\twin.add_flame_graph('${c.id}', '${clean_text}', [simplegui.FlameSpan{label: 'root::main_loop()', level: 0, start_pct: 0.0, width_pct: 100.0, color: '#ea580c'}, simplegui.FlameSpan{label: 'render::draw_controls()', level: 1, start_pct: 5.0, width_pct: 65.0, color: '#f97316'}, simplegui.FlameSpan{label: 'audio::synth_step()', level: 1, start_pct: 72.0, width_pct: 25.0, color: '#eab308'}], ${if c.height > 0 {
+				c.height
+			} else {
+				155
+			}})\n")
+		}
+		'video_timeline' {
+			sb.write_string("\twin.add_video_timeline('${c.id}', '${clean_text}', ['V1 · 4K HDR Master', 'V2 · VFX Overlay', 'A1 · Atmos Stem'], 35.0, 120.0, ${if c.height > 0 {
+				c.height
+			} else {
+				150
+			}})\n")
+		}
+		'curve_editor' {
+			sb.write_string("\twin.add_curve_editor('${c.id}', '${clean_text}', 0.25, 0.85, 0.75, 0.15, ${if c.height > 0 {
+				c.height
+			} else {
+				165
+			}})\n")
+		}
+		'mixer_channel_strip' {
+			sb.write_string("\twin.add_mixer_channel_strip('${c.id}', '${clean_text}', ['SYNTH', 'DRUMS', 'BASS', 'MASTER'], [82.0, 76.0, 70.0, 88.0], [-0.2, 0.15, 0.0, 0.0], ${if c.height > 0 {
+				c.height
+			} else {
+				175
+			}})\n")
+		}
+		'spectrogram' {
+			sb.write_string("\twin.add_spectrogram('${c.id}', '${clean_text}', 'magma', 2400.0, 20000.0, ${if c.height > 0 {
+				c.height
+			} else {
+				150
+			}})\n")
+		}
+		'attitude_indicator' {
+			sb.write_string("\twin.add_attitude_indicator('${c.id}', '${clean_text}', 7.5, -12.0, 284.0, 36500.0, ${if c.height > 0 {
+				c.height
+			} else {
+				175
+			}})\n")
+		}
+		'schedule_planner' {
+			sb.write_string("\twin.add_schedule_planner('${c.id}', '${clean_text}', [simplegui.ScheduleEvent{title: 'Architecture Sync', day_index: 0, start_hour: 9.0, duration_h: 2.0, color: '#6366f1'}, simplegui.ScheduleEvent{title: 'Shader Tuning', day_index: 2, start_hour: 11.0, duration_h: 3.0, color: '#ec4899'}], ${if c.height > 0 {
+				c.height
+			} else {
+				175
+			}})\n")
+		}
+		'mind_map' {
+			sb.write_string("\twin.add_mind_map('${c.id}', '${clean_text}', ['AppKit Core', '4D Shaders', 'Audio Synth', 'RAD Studio'], ['Native NSView', 'Metal & CoreGraphics', '16 SFX Presets', 'Live Codegen'], ['#38bdf8', '#ec4899', '#a855f7', '#22c55e'], ${if c.height > 0 {
+				c.height
+			} else {
+				170
+			}})\n")
+		}
+		'er_diagram' {
+			sb.write_string("\twin.add_er_diagram('${c.id}', '${clean_text}', ['users', 'projects', 'deployments'], ['PK id UUID|email VARCHAR|role TEXT', 'PK id UUID|FK owner_id UUID|name TEXT', 'PK id UUID|FK project_id UUID|status TEXT'], ${if c.height > 0 {
+				c.height
+			} else {
+				170
+			}})\n")
+		}
+		'query_builder' {
+			sb.write_string("\twin.add_query_builder('${c.id}', 'AND', [simplegui.QueryRule{field: 'region', op: '=', value: 'us-east-1'}, simplegui.QueryRule{field: 'latency_ms', op: '<', value: '25'}], ${if c.height > 0 {
+				c.height
+			} else {
+				155
+			}})\n")
+		}
+		'world_map_traffic' {
+			sb.write_string("\twin.add_world_map_traffic('${c.id}', '${clean_text}', 'US-EAST', 148.6, 3, ${if c.height > 0 {
+				c.height
+			} else {
+				170
+			}})\n")
+		}
+		'gamepad_controller' {
+			sb.write_string("\twin.add_gamepad_controller('${c.id}', '${clean_text}', 0.25, -0.35, -0.15, 0.40, 0x05, ${if c.height > 0 {
+				c.height
+			} else {
+				165
+			}})\n")
+		}
+		'cpu_core_map' {
+			sb.write_string("\twin.add_cpu_core_map('${c.id}', '${clean_text}', [78.0, 84.0, 62.0, 91.0, 45.0, 52.0, 38.0, 67.0, 88.0, 74.0, 29.0, 33.0, 41.0, 58.0, 64.0, 72.0], 58.4, 4.2, ${if c.height > 0 {
+				c.height
+			} else {
+				155
+			}})\n")
+		}
+		'radial_menu' {
+			sb.write_string("\twin.add_radial_menu('${c.id}', '${clean_text}', ['Shader', 'Synth', 'Radar', 'Deploy', 'Inspect', 'Export'], ['🌌', '🎹', '📡', '🚀', '🔍', '📦'], 0, ${if c.height > 0 {
+				c.height
+			} else {
+				175
+			}})\n")
+		}
+		'pivot_table' {
+			sb.write_string("\twin.add_pivot_table('${c.id}', '${clean_text}', ['North America', 'Europe', 'Asia-Pacific'], ['Q1', 'Q2', 'Q3', 'Q4'], [[142.0, 168.0, 194.0, 228.0], [98.0, 114.0, 132.0, 156.0], [84.0, 102.0, 128.0, 164.0]], ${if c.height > 0 {
+				c.height
+			} else {
+				170
+			}})\n")
+		}
 		else {
 			sb.write_string("\twin.add_button('${c.id}', '${clean_text}')\n")
 		}
 	}
+}
 
-	if c.width > 0 {
-		sb.write_string("\twin.set_control_width('${c.id}', ${c.width})\n")
+// SplitProjectCode holds the generated two-file V source code and JSON layout spec for round-trip projects.
+pub struct SplitProjectCode {
+pub mut:
+	ui_code     string
+	events_code string
+	spec_json   string
+}
+
+fn has_container_hierarchy(spec FormSpec) bool {
+	for c in spec.controls {
+		if c.parent_id.trim_space() != '' || c.layout_mode.trim_space() != '' {
+			return true
+		}
 	}
-	if c.height > 0 {
-		sb.write_string("\twin.set_control_height('${c.id}', ${c.height})\n")
+	return false
+}
+
+fn effective_control_width(c ControlSpec) int {
+	mut w := c.width
+	if w == 0 && c.min_width > 0 {
+		w = c.min_width
 	}
-	if c.font_size > 0 && c.font_size != 13 {
-		sb.write_string("\twin.set_control_font_size('${c.id}', ${c.font_size})\n")
+	if c.min_width > 0 && w > 0 && w < c.min_width {
+		w = c.min_width
 	}
-	if c.font_color.len > 0 && c.font_color != '#ffffff' {
-		sb.write_string("\twin.set_control_font_color('${c.id}', '${c.font_color}')\n")
+	if c.max_width > 0 && w > c.max_width {
+		w = c.max_width
 	}
-	if c.background_color.len > 0 && c.background_color != '#1e293b' {
-		sb.write_string("\twin.set_control_background_color('${c.id}', '${c.background_color}')\n")
+	return w
+}
+
+fn effective_layout_mode(c ControlSpec, has_children bool) string {
+	mode := c.layout_mode.trim_space()
+	if mode != '' {
+		return mode
 	}
-	if !c.enabled {
-		sb.write_string("\twin.set_control_enabled('${c.id}', false)\n")
+	if c.control_type in ['row', 'grid', 'flex_box', 'group_box', 'tabs', 'split_view', 'collapsible'] {
+		return c.control_type
 	}
-	if !c.visible {
-		sb.write_string("\twin.set_control_visible('${c.id}', false)\n")
+	if has_children && c.control_type in ['panel', 'container', ''] {
+		return 'group_box'
 	}
-	if c.tooltip.len > 0 {
-		clean_tooltip := escape_v_str(c.tooltip)
-		sb.write_string("\twin.set_tooltip('${escape_v_str(c.id)}', '${clean_tooltip}')\n")
+	return ''
+}
+
+fn parse_flex_options(c ControlSpec) (string, string, string) {
+	mut dir := 'row'
+	mut justify := 'start'
+	mut align := 'center'
+	raw := if c.placeholder.trim_space() != '' {
+		c.placeholder.trim_space()
+	} else {
+		c.text.trim_space()
 	}
-	if c.cursor.len > 0 && c.cursor != 'default' {
-		sb.write_string("\twin.set_control_cursor('${escape_v_str(c.id)}', '${escape_v_str(c.cursor)}')\n")
+	if raw != '' {
+		sep := if raw.contains('|') { '|' } else { ',' }
+		parts := raw.split(sep).map(it.trim_space()).filter(it != '')
+		if parts.len >= 1 && parts[0] in ['row', 'column'] {
+			dir = parts[0]
+		}
+		if parts.len >= 2
+			&& parts[1] in ['start', 'center', 'end', 'space_between', 'space_around', 'fill'] {
+			justify = parts[1]
+		}
+		if parts.len >= 3 && parts[2] in ['start', 'center', 'end', 'stretch'] {
+			align = parts[2]
+		}
+	}
+	return dir, justify, align
+}
+
+fn parse_tab_titles(c ControlSpec) []string {
+	raw := c.text.trim_space()
+	if raw == '' {
+		return ['Tab 1', 'Tab 2']
+	}
+	sep := if raw.contains('|') { '|' } else { ',' }
+	parts := raw.split(sep).map(it.trim_space()).filter(it != '')
+	if parts.len > 0 {
+		return parts
+	}
+	return [raw]
+}
+
+fn collect_hierarchy_indices(controls []ControlSpec) ([]int, map[string][]int) {
+	mut id_set := map[string]bool{}
+	for c in controls {
+		if c.id != '' {
+			id_set[c.id] = true
+		}
+	}
+	mut roots := []int{}
+	mut children := map[string][]int{}
+	for i, c in controls {
+		pid := c.parent_id.trim_space()
+		if pid != '' && pid in id_set && pid != c.id {
+			children[pid] << i
+		} else {
+			roots << i
+		}
+	}
+	return roots, children
+}
+
+fn write_control_tree_v_code(mut sb strings.Builder, spec FormSpec, idx int, children map[string][]int, mut visited []bool, indent int) {
+	if idx < 0 || idx >= spec.controls.len || visited[idx] {
+		return
+	}
+	visited[idx] = true
+	c := spec.controls[idx]
+	child_idxs := children[c.id] or { []int{} }
+	mode := effective_layout_mode(c, child_idxs.len > 0)
+	pad := '\t'.repeat(if indent > 0 { indent } else { 1 })
+	safe_id := escape_v_str(c.id)
+
+	match mode {
+		'row' {
+			sb.write_string("${pad}win.begin_row('${safe_id}')\n")
+			for child_i in child_idxs {
+				write_control_tree_v_code(mut sb, spec, child_i, children, mut visited,
+					indent + 1)
+			}
+			sb.write_string('${pad}win.end_row()\n')
+		}
+		'grid' {
+			cols := if c.grid_cols > 0 { c.grid_cols } else { 2 }
+			sp := if spec.spacing > 0 { spec.spacing } else { 8 }
+			sb.write_string("${pad}win.begin_grid('${safe_id}', ${cols}, ${sp})\n")
+			for child_i in child_idxs {
+				write_control_tree_v_code(mut sb, spec, child_i, children, mut visited,
+					indent + 1)
+			}
+			sb.write_string('${pad}win.end_grid()\n')
+		}
+		'flex_box' {
+			dir, justify, align := parse_flex_options(c)
+			sb.write_string("${pad}win.begin_flex_box('${safe_id}', '${escape_v_str(dir)}', '${escape_v_str(justify)}', '${escape_v_str(align)}')\n")
+			for child_i in child_idxs {
+				write_control_tree_v_code(mut sb, spec, child_i, children, mut visited,
+					indent + 1)
+			}
+			sb.write_string('${pad}win.end_flex_box()\n')
+		}
+		'group_box' {
+			title := if c.text != '' { c.text } else { c.id }
+			sb.write_string("${pad}win.begin_group_box('${safe_id}', '${escape_v_str(title)}')\n")
+			if c.expand_fill {
+				sb.write_string('${pad}\t.expand_fill()\n')
+			}
+			for child_i in child_idxs {
+				write_control_tree_v_code(mut sb, spec, child_i, children, mut visited,
+					indent + 1)
+			}
+			sb.write_string('${pad}win.end_group_box()\n')
+		}
+		'tabs' {
+			titles := parse_tab_titles(c)
+			mut quoted_titles := []string{cap: titles.len}
+			for t in titles {
+				quoted_titles << "'${escape_v_str(t)}'"
+			}
+			sb.write_string("${pad}win.begin_tab_container('${safe_id}', [${quoted_titles.join(', ')}])\n")
+			if c.expand_fill {
+				sb.write_string('${pad}\t.expand_fill()\n')
+			}
+			for child_i in child_idxs {
+				write_control_tree_v_code(mut sb, spec, child_i, children, mut visited,
+					indent + 1)
+			}
+			sb.write_string('${pad}win.end_tab_container()\n')
+		}
+		'split_view' {
+			vertical := c.placeholder != 'horizontal' && c.text != 'horizontal'
+			sb.write_string("${pad}win.begin_split_view('${safe_id}', ${vertical})\n")
+			for ci, child_i in child_idxs {
+				if ci == 1 {
+					sb.write_string('${pad}\twin.split_view_next_pane()\n')
+				}
+				write_control_tree_v_code(mut sb, spec, child_i, children, mut visited,
+					indent + 1)
+			}
+			sb.write_string('${pad}win.end_split_view()\n')
+		}
+		'collapsible' {
+			title := if c.text != '' { c.text } else { c.id }
+			expanded := c.placeholder != 'collapsed'
+			sb.write_string("${pad}win.add_collapsible_section('${safe_id}', '${escape_v_str(title)}', ${expanded})\n")
+			if c.expand_fill {
+				sb.write_string('${pad}\t.expand_fill()\n')
+			}
+			for child_i in child_idxs {
+				write_control_tree_v_code(mut sb, spec, child_i, children, mut visited,
+					indent + 1)
+			}
+		}
+		else {
+			write_single_control_v_code_indented(mut sb, c, indent)
+			for child_i in child_idxs {
+				write_control_tree_v_code(mut sb, spec, child_i, children, mut visited, indent)
+			}
+		}
 	}
 }
 
-// generate_v_code generates complete idiomatic V simplegui code with RAD event handler placeholders.
-pub fn generate_v_code(spec FormSpec) string {
+fn generate_form_body_and_handlers(spec FormSpec) (string, map[string]string) {
 	mut sb := strings.new_builder(2048)
-	sb.write_string('module main\n\nimport simplegui\n\nfn main() {\n')
 	sb.write_string('\t// Create main application window\n')
 	sb.write_string("\tmut win := simplegui.new_simple_window('${escape_v_str(spec.title)}', ${spec.width}, ${spec.height})\n")
 	sb.write_string("\twin.set_background_color('${escape_v_str(spec.background_color)}')\n")
@@ -492,118 +880,132 @@ pub fn generate_v_code(spec FormSpec) string {
 	sb.write_string('\t\t.set_padding(${spec.padding})\n')
 	sb.write_string('\t\t.set_spacing(${spec.spacing})\n\n')
 
-	mut non_panels := []ControlSpec{}
-	mut panels := []ControlSpec{}
-	for c in spec.controls {
-		if !c.visible {
-			continue
+	if has_container_hierarchy(spec) {
+		sb.write_string('\t// Define container hierarchy and visual components\n')
+		roots, children := collect_hierarchy_indices(spec.controls)
+		mut visited := []bool{len: spec.controls.len}
+		for idx in roots {
+			write_control_tree_v_code(mut sb, spec, idx, children, mut visited, 1)
 		}
-		if c.control_type == 'panel' {
-			panels << c
-		} else {
-			non_panels << c
-		}
-	}
-
-	mut has_col2 := false
-	for c in non_panels {
-		if c.x >= 420 && c.width < 550 {
-			has_col2 = true
-			break
-		}
-	}
-
-	mut sorted_controls := non_panels.clone()
-	sorted_controls.sort_with_compare(fn (a &ControlSpec, b &ControlSpec) int {
-		dy := if a.y >= b.y { a.y - b.y } else { b.y - a.y }
-		if dy > 25 {
-			return if a.y < b.y { -1 } else { 1 }
-		}
-		return if a.x < b.x { -1 } else { 1 }
-	})
-
-	mut rows := [][]ControlSpec{}
-	mut current_row := []ControlSpec{}
-	mut current_y := -1000
-
-	for c in sorted_controls {
-		if current_row.len == 0 {
-			current_row << c
-			current_y = c.y
-		} else {
-			dy := if c.y >= current_y { c.y - current_y } else { current_y - c.y }
-			if dy <= 25 {
-				current_row << c
-			} else {
-				rows << current_row.clone()
-				current_row = [c]
-				current_y = c.y
+		for idx in 0 .. spec.controls.len {
+			if !visited[idx] {
+				write_control_tree_v_code(mut sb, spec, idx, children, mut visited, 1)
 			}
 		}
-	}
-	if current_row.len > 0 {
-		rows << current_row
-	}
+	} else {
+		mut non_panels := []ControlSpec{}
+		mut panels := []ControlSpec{}
+		for c in spec.controls {
+			if !c.visible {
+				continue
+			}
+			if c.control_type == 'panel' {
+				panels << c
+			} else {
+				non_panels << c
+			}
+		}
 
-	sb.write_string('\t// Define visual components\n')
+		mut has_col2 := false
+		for c in non_panels {
+			if c.x >= 420 && c.width < 550 {
+				has_col2 = true
+				break
+			}
+		}
 
-	if panels.len > 0 {
-		if panels.len > 1 {
-			sb.write_string("\twin.begin_row('panel_headers_row')\n")
-			for p in panels {
-				clean_text := p.text.replace("'", "\\'")
+		mut sorted_controls := non_panels.clone()
+		sorted_controls.sort_with_compare(fn (a &ControlSpec, b &ControlSpec) int {
+			dy := if a.y >= b.y { a.y - b.y } else { b.y - a.y }
+			if dy > 25 {
+				return if a.y < b.y { -1 } else { 1 }
+			}
+			return if a.x < b.x { -1 } else { 1 }
+		})
+
+		mut rows := [][]ControlSpec{}
+		mut current_row := []ControlSpec{}
+		mut current_y := -1000
+
+		for c in sorted_controls {
+			if current_row.len == 0 {
+				current_row << c
+				current_y = c.y
+			} else {
+				dy := if c.y >= current_y { c.y - current_y } else { current_y - c.y }
+				if dy <= 25 {
+					current_row << c
+				} else {
+					rows << current_row.clone()
+					current_row = [c]
+					current_y = c.y
+				}
+			}
+		}
+		if current_row.len > 0 {
+			rows << current_row
+		}
+
+		sb.write_string('\t// Define visual components\n')
+
+		if panels.len > 0 {
+			if panels.len > 1 {
+				sb.write_string("\twin.begin_row('panel_headers_row')\n")
+				for p in panels {
+					clean_text := escape_v_str(p.text)
+					sb.write_string("\twin.add_heading('📦 ${clean_text}')\n")
+				}
+				sb.write_string('\twin.end_row()\n')
+			} else {
+				clean_text := escape_v_str(panels[0].text)
 				sb.write_string("\twin.add_heading('📦 ${clean_text}')\n")
 			}
-			sb.write_string('\twin.end_row()\n')
-		} else {
-			clean_text := panels[0].text.replace("'", "\\'")
-			sb.write_string("\twin.add_heading('📦 ${clean_text}')\n")
 		}
-	}
 
-	mut spacer_idx := 0
-	for r_idx, row in rows {
-		if has_col2 {
-			mut col1 := []ControlSpec{}
-			mut col2 := []ControlSpec{}
+		mut spacer_idx := 0
+		for r_idx, row in rows {
+			if has_col2 {
+				mut col1 := []ControlSpec{}
+				mut col2 := []ControlSpec{}
 
-			for c in row {
-				if c.x >= 420 && c.width < 550 {
-					col2 << c
-				} else {
-					col1 << c
+				for c in row {
+					if c.x >= 420 && c.width < 550 {
+						col2 << c
+					} else {
+						col1 << c
+					}
 				}
-			}
 
-			sb.write_string("\twin.begin_row('row_${r_idx + 1}')\n")
-			if col1.len > 0 {
-				for c in col1 {
-					write_single_control_v_code(mut sb, c)
-				}
-			} else {
-				spacer_idx++
-				sb.write_string("\twin.add_label('spc_${spacer_idx}', '')\n")
-			}
-
-			if col2.len > 0 {
-				for c in col2 {
-					write_single_control_v_code(mut sb, c)
-				}
-			} else {
-				spacer_idx++
-				sb.write_string("\twin.add_label('spc_${spacer_idx}', '')\n")
-			}
-			sb.write_string('\twin.end_row()\n')
-		} else {
-			is_multi := row.len > 1
-			if is_multi {
 				sb.write_string("\twin.begin_row('row_${r_idx + 1}')\n")
-			}
-			for c in row {
-				write_single_control_v_code(mut sb, c)
-			}
-			if is_multi {
+				if col1.len > 0 {
+					for c in col1 {
+						write_single_control_v_code(mut sb, c)
+					}
+				} else {
+					spacer_idx++
+					sb.write_string("\twin.add_label('spc_${spacer_idx}', '')\n")
+				}
+
+				if col2.len > 0 {
+					for c in col2 {
+						write_single_control_v_code(mut sb, c)
+					}
+				} else {
+					spacer_idx++
+					sb.write_string("\twin.add_label('spc_${spacer_idx}', '')\n")
+				}
 				sb.write_string('\twin.end_row()\n')
+			} else {
+				is_multi := row.len > 1
+				if is_multi {
+					sb.write_string("\twin.begin_row('row_${r_idx + 1}')\n")
+				}
+				for c in row {
+					write_single_control_v_code(mut sb, c)
+				}
+				if is_multi {
+					sb.write_string('\twin.end_row()\n')
+				}
 			}
 		}
 	}
@@ -646,9 +1048,10 @@ pub fn generate_v_code(spec FormSpec) string {
 		}
 	}
 
-	sb.write_string("\n\twin.set_status('SimpleGUI Form initialized and ready.')\n")
-	sb.write_string('\twin.run()\n}\n\n')
+	return sb.str(), handlers_to_generate
+}
 
+fn write_event_handler_stubs(mut sb strings.Builder, handlers_to_generate map[string]string) {
 	sb.write_string('// ============================================================================\n')
 	sb.write_string('// Event Handler Callbacks (Delphi / VB / Lazarus RAD Event Placeholders)\n')
 	sb.write_string('// ============================================================================\n\n')
@@ -658,7 +1061,7 @@ pub fn generate_v_code(spec FormSpec) string {
 	} else {
 		for handler_name, desc in handlers_to_generate {
 			if desc.starts_with('onClick') || desc.starts_with('onHover')
-				|| desc.starts_with('onHoverExit') {
+				|| desc.starts_with('onHoverExit') || desc.starts_with('onDoubleClick') {
 				sb.write_string('// Handler: ${desc}\n')
 				sb.write_string('fn ${handler_name}(mut win simplegui.SimpleWindow) {\n')
 				sb.write_string("\twin.set_status('Event triggered: ${handler_name}')\n")
@@ -674,8 +1077,88 @@ pub fn generate_v_code(spec FormSpec) string {
 			}
 		}
 	}
+}
 
+// generate_v_code generates complete idiomatic V simplegui code with RAD event handler placeholders.
+pub fn generate_v_code(spec FormSpec) string {
+	body, handlers_to_generate := generate_form_body_and_handlers(spec)
+	mut sb := strings.new_builder(body.len + 1024)
+	sb.write_string('module main\n\nimport simplegui\n\nfn main() {\n')
+	sb.write_string(body)
+	sb.write_string("\n\twin.set_status('SimpleGUI Form initialized and ready.')\n")
+	sb.write_string('\twin.run()\n}\n\n')
+	write_event_handler_stubs(mut sb, handlers_to_generate)
 	return sb.str()
+}
+
+// generate_split_v_code generates two-file split V source code (form_ui.v + form_events.v) and JSON spec for round-trip projects.
+pub fn generate_split_v_code(spec FormSpec) SplitProjectCode {
+	body, handlers_to_generate := generate_form_body_and_handlers(spec)
+
+	mut ui_sb := strings.new_builder(body.len + 512)
+	ui_sb.write_string('// Auto-generated by SimpleGUI RAD Designer — do not edit manually.\n')
+	ui_sb.write_string('// Custom event handlers live in form_events.v and are preserved across re-saves.\n')
+	ui_sb.write_string('module main\n\nimport simplegui\n\nfn build_form_window() &simplegui.SimpleWindow {\n')
+	ui_sb.write_string(body)
+	ui_sb.write_string('\treturn win\n}\n\n')
+	ui_sb.write_string('fn main() {\n')
+	ui_sb.write_string('\tmut win := build_form_window()\n')
+	ui_sb.write_string("\twin.set_status('SimpleGUI Form initialized and ready.')\n")
+	ui_sb.write_string('\twin.run()\n}\n')
+
+	mut ev_sb := strings.new_builder(1024)
+	ev_sb.write_string('// Custom Event Handlers for SimpleGUI RAD Form\n')
+	ev_sb.write_string('// Preserved across designer round-trips when preserve_events is true.\n')
+	ev_sb.write_string('module main\n\n')
+	if handlers_to_generate.len > 0 {
+		ev_sb.write_string('import simplegui\n\n')
+	}
+	write_event_handler_stubs(mut ev_sb, handlers_to_generate)
+
+	return SplitProjectCode{
+		ui_code:     ui_sb.str()
+		events_code: ev_sb.str()
+		spec_json:   spec.to_json()
+	}
+}
+
+// save_roundtrip_project writes form_ui.v, form_spec.json, and form_events.v to dir.
+// When preserve_events is true and form_events.v already exists, form_events.v is never overwritten.
+pub fn save_roundtrip_project(spec FormSpec, dir string, preserve_events bool) ! {
+	target_dir := dir.trim_space()
+	if target_dir == '' {
+		return error('target directory path cannot be empty')
+	}
+	if !os.exists(target_dir) {
+		os.mkdir_all(target_dir)!
+	} else if !os.is_dir(target_dir) {
+		return error('target path "${target_dir}" exists and is not a directory')
+	}
+	split := generate_split_v_code(spec)
+	ui_path := os.join_path(target_dir, 'form_ui.v')
+	spec_path := os.join_path(target_dir, 'form_spec.json')
+	events_path := os.join_path(target_dir, 'form_events.v')
+
+	os.write_file(ui_path, split.ui_code)!
+	os.write_file(spec_path, split.spec_json)!
+	if !preserve_events || !os.exists(events_path) {
+		os.write_file(events_path, split.events_code)!
+	}
+}
+
+// load_roundtrip_project loads a FormSpec from form_spec.json in dir.
+pub fn load_roundtrip_project(dir string) !FormSpec {
+	target_dir := dir.trim_space()
+	if target_dir == '' {
+		return error('project directory path cannot be empty')
+	}
+	spec_path := os.join_path(target_dir, 'form_spec.json')
+	if !os.exists(spec_path) {
+		return error('form_spec.json not found in "${target_dir}"')
+	}
+	raw := os.read_file(spec_path)!
+	spec := json2.decode[FormSpec](raw)!
+	return spec
 }
 
 fn escape_html_attr(s string) string {
@@ -1774,309 +2257,586 @@ pub fn (win &SimpleWindow) load_form_spec(spec FormSpec) &SimpleWindow {
 		win.set_spacing(spec.spacing)
 	}
 
+	if has_container_hierarchy(spec) {
+		roots, children := collect_hierarchy_indices(spec.controls)
+		mut visited := []bool{len: spec.controls.len}
+		for idx in roots {
+			win.load_control_tree_spec(spec, idx, children, mut visited)
+		}
+		for idx in 0 .. spec.controls.len {
+			if !visited[idx] {
+				win.load_control_tree_spec(spec, idx, children, mut visited)
+			}
+		}
+		return win
+	}
+
 	for c in spec.controls {
-		match c.control_type {
-			'button' {
-				win.add_button(c.id, c.text)
-			}
-			'label' {
-				win.add_label(c.id, c.text)
-			}
-			'input', 'search' {
-				win.add_input(c.id, c.text)
-			}
-			'password' {
-				win.add_password(c.id, c.text)
-			}
-			'textarea' {
-				win.add_textarea(c.id, c.text)
-			}
-			'checkbox' {
-				win.add_checkbox(c.id, c.text, c.checked)
-			}
-			'switch' {
-				win.add_switch(c.id, c.text, c.checked)
-			}
-			'slider' {
-				win.add_slider(c.id, c.value)
-			}
-			'number' {
-				win.add_number(c.id, c.value)
-			}
-			'progress' {
-				win.add_progress_indicator(c.id, c.value)
-			}
-			'radio' {
-				win.add_radio(c.id, c.text, c.checked)
-			}
-			'badge' {
-				win.add_badge(c.id, c.text, c.background_color)
-			}
-			'gantt_chart' {
-				win.add_gantt_chart(c.id, c.text, [
-					GanttTask{
-						name:         'Phase 1'
-						start_pct:    0
-						duration_pct: 50
-						progress_pct: 80
-					},
-				], if c.height > 0 { c.height } else { 180 })
-			}
-			'funnel_chart' {
-				win.add_funnel_chart(c.id, c.text, ['Visitors', 'Signups', 'Paid'], [
-					1000.0,
-					400.0,
-					120.0,
-				], ['#6366f1', '#3b82f6', '#10b981'], if c.height > 0 { c.height } else { 180 })
-			}
-			'candlestick_chart' {
-				win.add_candlestick_chart(c.id, c.text, [
-					CandleBar{
-						open:  100
-						high:  110
-						low:   95
-						close: 105
-					},
-				], if c.height > 0 { c.height } else { 180 })
-			}
-			'radar_chart' {
-				win.add_radar_chart(c.id, c.text, ['A', 'B', 'C'], [80.0, 90.0, 85.0],
-					if c.width > 0 { c.width } else { 200 })
-			}
-			'bullet_chart' {
-				win.add_bullet_chart(c.id, c.text, '', f64(c.value), 80.0, 100.0)
-			}
-			'waterfall_chart' {
-				win.add_waterfall_chart(c.id, c.text, ['Start', 'Delta'], [100.0, 25.0],
-					if c.height > 0 { c.height } else { 180 })
-			}
-			'equalizer' {
-				win.add_equalizer(c.id, c.text, ['60Hz', '1kHz', '16kHz'], [0.0, 2.0, -1.0],
-					if c.height > 0 { c.height } else { 150 })
-			}
-			'vu_meter' {
-				win.add_vu_meter(c.id, c.text, f64(c.value), f64(c.value))
-			}
-			'xy_pad' {
-				win.add_xy_pad(c.id, c.text, 0.5, 0.5, if c.width > 0 { c.width } else { 160 })
-			}
-			'stopwatch' {
-				win.add_stopwatch(c.id, c.text, c.value)
-			}
-			'chat_view' {
-				win.add_chat_view(c.id, c.text, if c.height > 0 { c.height } else { 200 })
-			}
-			'notification_list' {
-				win.add_notification_list(c.id, c.text, if c.height > 0 { c.height } else { 180 })
-			}
-			'pricing_card' {
-				win.add_pricing_card(c.id, c.text, '$29', '/mo', 'PRO', ['Unlimited'],
-					'Select')
-			}
-			'empty_state' {
-				win.add_empty_state(c.id, '📭', c.text, c.placeholder, 'Action')
-			}
-			'skeleton_loader' {
-				win.add_skeleton_loader(c.id, if c.value > 0 { c.value } else { 3 }, if c.height > 0 {
-					c.height
-				} else {
-					72
-				})
-			}
-			'comparison_card' {
-				win.add_comparison_card(c.id, 'Basic', 'Pro', [])
-			}
-			'avatar_group' {
-				win.add_avatar_group(c.id, ['AB', 'CD'], ['#3b82f6', '#10b981'], 2, c.text)
-			}
-			'checkout_steps' {
-				win.add_checkout_steps(c.id, ['Cart', 'Shipping', 'Payment'], c.value)
-			}
-			'cron_editor' {
-				win.add_cron_editor(c.id, c.text)
-			}
-			'regex_tester' {
-				win.add_regex_tester(c.id, c.text, c.placeholder)
-			}
-			'hex_viewer' {
-				win.add_hex_viewer(c.id, c.text, if c.height > 0 { c.height } else { 100 })
-			}
-			'password_strength' {
-				win.add_password_strength(c.id, c.text)
-			}
-			'signature_pad' {
-				win.add_signature_pad(c.id, c.text, if c.height > 0 { c.height } else { 100 })
-			}
-			'number_spinner' {
-				win.add_number_spinner(c.id, c.value, c.min_val, if c.max_val > c.min_val {
-					c.max_val
-				} else {
-					100
-				}, 1)
-			}
-			'themed_folder_grid' {
-				win.add_themed_folder_grid(c.id, [
-					FolderTileItem{
-						name:        'src'
-						subtitle:    'Core Engine'
-						folder_type: 'src'
-						badge:       '⚡'
-					},
-					FolderTileItem{
-						name:        'shaders'
-						subtitle:    'Theme FX'
-						folder_type: 'shaders'
-						badge:       '🌌'
-					},
-					FolderTileItem{
-						name:        'tests'
-						subtitle:    'Unit Suite'
-						folder_type: 'tests'
-						badge:       '🧪'
-					},
-				], 3, if c.height > 0 { c.height } else { 150 })
-			}
-			'shader_canvas' {
-				preset := if c.placeholder != '' { c.placeholder } else { 'tesseract_4d' }
-				win.add_shader_canvas(c.id, preset, if c.height > 0 { c.height } else { 220 })
-			}
-			'particle_emitter' {
-				ptype := if c.placeholder != '' { c.placeholder } else { 'supernova_burst' }
-				win.add_particle_emitter(c.id, ptype, if c.value > 0 { c.value } else { 96 },
-					if c.height > 0 { c.height } else { 220 })
-			}
-			'hologram_card' {
-				sub := if c.placeholder != '' { c.placeholder } else { '4D TESSERACT · AURORA' }
-				win.add_hologram_card(c.id, c.text, sub, '60 FPS GPU', 'ACTIVE', 'rainbow_foil',
-					if c.height > 0 { c.height } else { 150 })
-			}
-			'waveform_synth' {
-				wtype := if c.placeholder != '' { c.placeholder } else { 'harmonic_chord' }
-				win.add_waveform_synthesizer(c.id, wtype, 4.0, 0.85, if c.height > 0 {
-					c.height
-				} else {
-					150
-				})
-			}
-			'glitch_banner' {
-				sub := if c.placeholder != '' {
-					c.placeholder
-				} else {
-					'MASTER GRAPHICS · 4D SHADERS · PARTICLES · HOLOGRAMS'
-				}
-				win.add_glitch_banner(c.id, c.text, sub, 'cyber_glitch', if c.height > 0 {
-					c.height
-				} else {
-					96
-				})
-			}
-			'smart_house_floorplan' {
-				win.add_smart_house_floorplan(c.id, c.text, 0x2F, 4.8, 88, if c.height > 0 {
-					c.height
-				} else {
-					185
-				})
-			}
-			'smart_thermostat' {
-				win.add_smart_thermostat(c.id, c.text, 72.0, 70.5, 44, 'AUTO-ECO', if c.height > 0 {
-					c.height
-				} else {
-					185
-				})
-			}
-			'cockpit_cluster' {
-				win.add_cockpit_cluster(c.id, 142.0, 6.8, 'S+', 92, if c.height > 0 {
-					c.height
-				} else {
-					165
-				})
-			}
-			'node_graph' {
-				win.add_node_graph(c.id, c.text, [
-					'Time Uniform',
-					'4D Rotor Matrix',
-					'Plasma Shader',
-					'Master Output',
-				], if c.height > 0 { c.height } else { 140 })
-			}
-			'piano_keyboard' {
-				win.add_piano_keyboard(c.id, 64, 'cyber_lead', if c.height > 0 {
-					c.height
-				} else {
-					120
-				})
-			}
-			'step_sequencer' {
-				win.add_step_sequencer(c.id, c.text, 128, 0x9249B6D5, if c.height > 0 {
-					c.height
-				} else {
-					130
-				})
-			}
-			'mesh_viewport_3d' {
-				win.add_mesh_viewport_3d(c.id, if c.placeholder != '' {
-					c.placeholder
-				} else {
-					'smart_house_3d'
-				}, if c.height > 0 { c.height } else { 175 })
-			}
-			'polar_radar_sonar' {
-				win.add_polar_radar_sonar(c.id, c.text, 1.2, 5, if c.height > 0 {
-					c.height
-				} else {
-					175
-				})
-			}
-			'logic_analyzer' {
-				win.add_logic_analyzer(c.id, c.text, 500, 1, if c.height > 0 {
-					c.height
-				} else {
-					115
-				})
-			}
-			'nixie_display' {
-				win.add_nixie_display(c.id, c.text, '10:42:59', 'amber_tube', if c.height > 0 {
-					c.height
-				} else {
-					82
-				})
-			}
-			'sankey_chart' {
-				win.add_sankey_chart(c.id, c.text, ['Solar 6.4kW', 'Powerwall', 'Grid'],
-					['HVAC Climate', 'EV Charger', 'AI Rack'], [3.2, 2.4, 1.8], if c.height > 0 {
-						c.height
-					} else {
-						135
-					})
-			}
-			'color_wheel' {
-				win.add_color_wheel(c.id, '#00F5D4', 'TRIADIC', if c.height > 0 {
-					c.height
-				} else {
-					175
-				})
-			}
-			else {
-				win.add_label(c.id, c.text)
-			}
-		}
-		if c.width > 0 {
-			win.set_control_width(c.id, c.width)
-		}
-		if c.height > 0 {
-			win.set_control_height(c.id, c.height)
-		}
-		if c.placeholder != '' {
-			win.set_placeholder(c.id, c.placeholder)
-		}
-		if c.tooltip != '' {
-			win.set_tooltip(c.id, c.tooltip)
-		}
-		if c.enabled == false && c.locked {
-			win.set_control_enabled(c.id, false)
-		}
+		win.load_single_control_spec(c)
 	}
 	return win
+}
+
+fn (win &SimpleWindow) load_control_tree_spec(spec FormSpec, idx int, children map[string][]int, mut visited []bool) {
+	if idx < 0 || idx >= spec.controls.len || visited[idx] {
+		return
+	}
+	visited[idx] = true
+	c := spec.controls[idx]
+	child_idxs := children[c.id] or { []int{} }
+	mode := effective_layout_mode(c, child_idxs.len > 0)
+
+	match mode {
+		'row' {
+			win.begin_row(c.id)
+			for child_i in child_idxs {
+				win.load_control_tree_spec(spec, child_i, children, mut visited)
+			}
+			win.end_row()
+		}
+		'grid' {
+			cols := if c.grid_cols > 0 { c.grid_cols } else { 2 }
+			sp := if spec.spacing > 0 { spec.spacing } else { 8 }
+			win.begin_grid(c.id, cols, sp)
+			for child_i in child_idxs {
+				win.load_control_tree_spec(spec, child_i, children, mut visited)
+			}
+			win.end_grid()
+		}
+		'flex_box' {
+			dir, justify, align := parse_flex_options(c)
+			win.begin_flex_box(c.id, dir, justify, align)
+			for child_i in child_idxs {
+				win.load_control_tree_spec(spec, child_i, children, mut visited)
+			}
+			win.end_flex_box()
+		}
+		'group_box' {
+			title := if c.text != '' { c.text } else { c.id }
+			win.begin_group_box(c.id, title)
+			if c.expand_fill {
+				win.set_control_expand_fill(c.id, true)
+			}
+			for child_i in child_idxs {
+				win.load_control_tree_spec(spec, child_i, children, mut visited)
+			}
+			win.end_group_box()
+		}
+		'tabs' {
+			titles := parse_tab_titles(c)
+			win.begin_tab_container(c.id, titles)
+			if c.expand_fill {
+				win.set_control_expand_fill(c.id, true)
+			}
+			for child_i in child_idxs {
+				win.load_control_tree_spec(spec, child_i, children, mut visited)
+			}
+			win.end_tab_container()
+		}
+		'split_view' {
+			vertical := c.placeholder != 'horizontal' && c.text != 'horizontal'
+			win.begin_split_view(c.id, vertical)
+			for ci, child_i in child_idxs {
+				if ci == 1 {
+					win.split_view_next_pane()
+				}
+				win.load_control_tree_spec(spec, child_i, children, mut visited)
+			}
+			win.end_split_view()
+		}
+		'collapsible' {
+			title := if c.text != '' { c.text } else { c.id }
+			expanded := c.placeholder != 'collapsed'
+			win.add_collapsible_section(c.id, title, expanded)
+			if c.expand_fill {
+				win.set_control_expand_fill(c.id, true)
+			}
+			for child_i in child_idxs {
+				win.load_control_tree_spec(spec, child_i, children, mut visited)
+			}
+		}
+		else {
+			win.load_single_control_spec(c)
+			for child_i in child_idxs {
+				win.load_control_tree_spec(spec, child_i, children, mut visited)
+			}
+		}
+	}
+}
+
+fn (win &SimpleWindow) load_single_control_spec(c ControlSpec) {
+	match c.control_type {
+		'button' {
+			win.add_button(c.id, c.text)
+		}
+		'label' {
+			win.add_label(c.id, c.text)
+		}
+		'input', 'search' {
+			win.add_input(c.id, c.text)
+		}
+		'password' {
+			win.add_password(c.id, c.text)
+		}
+		'textarea' {
+			win.add_textarea(c.id, c.text)
+		}
+		'checkbox' {
+			win.add_checkbox(c.id, c.text, c.checked)
+		}
+		'switch' {
+			win.add_switch(c.id, c.text, c.checked)
+		}
+		'slider' {
+			win.add_slider(c.id, c.value)
+		}
+		'number' {
+			win.add_number(c.id, c.value)
+		}
+		'progress' {
+			win.add_progress_indicator(c.id, c.value)
+		}
+		'radio' {
+			win.add_radio(c.id, c.text, c.checked)
+		}
+		'badge' {
+			win.add_badge(c.id, c.text, c.background_color)
+		}
+		'gantt_chart' {
+			win.add_gantt_chart(c.id, c.text, [
+				GanttTask{
+					name:         'Phase 1'
+					start_pct:    0
+					duration_pct: 50
+					progress_pct: 80
+				},
+			], if c.height > 0 { c.height } else { 180 })
+		}
+		'funnel_chart' {
+			win.add_funnel_chart(c.id, c.text, ['Visitors', 'Signups', 'Paid'], [
+				1000.0,
+				400.0,
+				120.0,
+			], ['#6366f1', '#3b82f6', '#10b981'], if c.height > 0 { c.height } else { 180 })
+		}
+		'candlestick_chart' {
+			win.add_candlestick_chart(c.id, c.text, [
+				CandleBar{
+					open:  100
+					high:  110
+					low:   95
+					close: 105
+				},
+			], if c.height > 0 { c.height } else { 180 })
+		}
+		'radar_chart' {
+			win.add_radar_chart(c.id, c.text, ['A', 'B', 'C'], [80.0, 90.0, 85.0],
+				if c.width > 0 { c.width } else { 200 })
+		}
+		'bullet_chart' {
+			win.add_bullet_chart(c.id, c.text, '', f64(c.value), 80.0, 100.0)
+		}
+		'waterfall_chart' {
+			win.add_waterfall_chart(c.id, c.text, ['Start', 'Delta'], [100.0, 25.0],
+				if c.height > 0 { c.height } else { 180 })
+		}
+		'equalizer' {
+			win.add_equalizer(c.id, c.text, ['60Hz', '1kHz', '16kHz'], [0.0, 2.0, -1.0],
+				if c.height > 0 { c.height } else { 150 })
+		}
+		'vu_meter' {
+			win.add_vu_meter(c.id, c.text, f64(c.value), f64(c.value))
+		}
+		'xy_pad' {
+			win.add_xy_pad(c.id, c.text, 0.5, 0.5, if c.width > 0 { c.width } else { 160 })
+		}
+		'stopwatch' {
+			win.add_stopwatch(c.id, c.text, c.value)
+		}
+		'chat_view' {
+			win.add_chat_view(c.id, c.text, if c.height > 0 { c.height } else { 200 })
+		}
+		'notification_list' {
+			win.add_notification_list(c.id, c.text, if c.height > 0 { c.height } else { 180 })
+		}
+		'pricing_card' {
+			win.add_pricing_card(c.id, c.text, '$29', '/mo', 'PRO', ['Unlimited'],
+				'Select')
+		}
+		'empty_state' {
+			win.add_empty_state(c.id, '📭', c.text, c.placeholder, 'Action')
+		}
+		'skeleton_loader' {
+			win.add_skeleton_loader(c.id, if c.value > 0 { c.value } else { 3 }, if c.height > 0 {
+				c.height
+			} else {
+				72
+			})
+		}
+		'comparison_card' {
+			win.add_comparison_card(c.id, 'Basic', 'Pro', [])
+		}
+		'avatar_group' {
+			win.add_avatar_group(c.id, ['AB', 'CD'], ['#3b82f6', '#10b981'], 2, c.text)
+		}
+		'checkout_steps' {
+			win.add_checkout_steps(c.id, ['Cart', 'Shipping', 'Payment'], c.value)
+		}
+		'cron_editor' {
+			win.add_cron_editor(c.id, c.text)
+		}
+		'regex_tester' {
+			win.add_regex_tester(c.id, c.text, c.placeholder)
+		}
+		'hex_viewer' {
+			win.add_hex_viewer(c.id, c.text, if c.height > 0 { c.height } else { 100 })
+		}
+		'password_strength' {
+			win.add_password_strength(c.id, c.text)
+		}
+		'signature_pad' {
+			win.add_signature_pad(c.id, c.text, if c.height > 0 { c.height } else { 100 })
+		}
+		'number_spinner' {
+			win.add_number_spinner(c.id, c.value, c.min_val, if c.max_val > c.min_val {
+				c.max_val
+			} else {
+				100
+			}, 1)
+		}
+		'themed_folder_grid' {
+			win.add_themed_folder_grid(c.id, [
+				FolderTileItem{
+					name:        'src'
+					subtitle:    'Core Engine'
+					folder_type: 'src'
+					badge:       '⚡'
+				},
+				FolderTileItem{
+					name:        'shaders'
+					subtitle:    'Theme FX'
+					folder_type: 'shaders'
+					badge:       '🌌'
+				},
+				FolderTileItem{
+					name:        'tests'
+					subtitle:    'Unit Suite'
+					folder_type: 'tests'
+					badge:       '🧪'
+				},
+			], 3, if c.height > 0 { c.height } else { 150 })
+		}
+		'shader_canvas' {
+			preset := if c.placeholder != '' { c.placeholder } else { 'tesseract_4d' }
+			win.add_shader_canvas(c.id, preset, if c.height > 0 { c.height } else { 220 })
+		}
+		'particle_emitter' {
+			ptype := if c.placeholder != '' { c.placeholder } else { 'supernova_burst' }
+			win.add_particle_emitter(c.id, ptype, if c.value > 0 { c.value } else { 96 },
+				if c.height > 0 { c.height } else { 220 })
+		}
+		'hologram_card' {
+			sub := if c.placeholder != '' { c.placeholder } else { '4D TESSERACT · AURORA' }
+			win.add_hologram_card(c.id, c.text, sub, '60 FPS GPU', 'ACTIVE', 'rainbow_foil',
+				if c.height > 0 { c.height } else { 150 })
+		}
+		'waveform_synth' {
+			wtype := if c.placeholder != '' { c.placeholder } else { 'harmonic_chord' }
+			win.add_waveform_synthesizer(c.id, wtype, 4.0, 0.85, if c.height > 0 {
+				c.height
+			} else {
+				150
+			})
+		}
+		'glitch_banner' {
+			sub := if c.placeholder != '' {
+				c.placeholder
+			} else {
+				'MASTER GRAPHICS · 4D SHADERS · PARTICLES · HOLOGRAMS'
+			}
+			win.add_glitch_banner(c.id, c.text, sub, 'cyber_glitch', if c.height > 0 {
+				c.height
+			} else {
+				96
+			})
+		}
+		'smart_house_floorplan' {
+			win.add_smart_house_floorplan(c.id, c.text, 0x2F, 4.8, 88, if c.height > 0 {
+				c.height
+			} else {
+				185
+			})
+		}
+		'smart_thermostat' {
+			win.add_smart_thermostat(c.id, c.text, 72.0, 70.5, 44, 'AUTO-ECO', if c.height > 0 {
+				c.height
+			} else {
+				185
+			})
+		}
+		'cockpit_cluster' {
+			win.add_cockpit_cluster(c.id, 142.0, 6.8, 'S+', 92, if c.height > 0 {
+				c.height
+			} else {
+				165
+			})
+		}
+		'node_graph' {
+			win.add_node_graph(c.id, c.text, [
+				'Time Uniform',
+				'4D Rotor Matrix',
+				'Plasma Shader',
+				'Master Output',
+			], if c.height > 0 { c.height } else { 140 })
+		}
+		'piano_keyboard' {
+			win.add_piano_keyboard(c.id, 64, 'cyber_lead', if c.height > 0 {
+				c.height
+			} else {
+				120
+			})
+		}
+		'step_sequencer' {
+			win.add_step_sequencer(c.id, c.text, 128, 0x9249B6D5, if c.height > 0 {
+				c.height
+			} else {
+				130
+			})
+		}
+		'mesh_viewport_3d' {
+			win.add_mesh_viewport_3d(c.id, if c.placeholder != '' {
+				c.placeholder
+			} else {
+				'smart_house_3d'
+			}, if c.height > 0 { c.height } else { 175 })
+		}
+		'polar_radar_sonar' {
+			win.add_polar_radar_sonar(c.id, c.text, 1.2, 5, if c.height > 0 {
+				c.height
+			} else {
+				175
+			})
+		}
+		'logic_analyzer' {
+			win.add_logic_analyzer(c.id, c.text, 500, 1, if c.height > 0 {
+				c.height
+			} else {
+				115
+			})
+		}
+		'nixie_display' {
+			win.add_nixie_display(c.id, c.text, '10:42:59', 'amber_tube', if c.height > 0 {
+				c.height
+			} else {
+				82
+			})
+		}
+		'sankey_chart' {
+			win.add_sankey_chart(c.id, c.text, ['Solar 6.4kW', 'Powerwall', 'Grid'],
+				['HVAC Climate', 'EV Charger', 'AI Rack'], [3.2, 2.4, 1.8], if c.height > 0 {
+					c.height
+				} else {
+					135
+				})
+		}
+		'color_wheel' {
+			win.add_color_wheel(c.id, '#00F5D4', 'TRIADIC', if c.height > 0 {
+				c.height
+			} else {
+				175
+			})
+		}
+		'image_compare_slider' {
+			win.add_image_compare_slider(c.id, 'SDR WIREFRAME', 'METAL 3 PBR HDR',
+				if c.value > 0 { f64(c.value) } else { 52.0 }, if c.height > 0 {
+					c.height
+				} else {
+					140
+				})
+		}
+		'qr_code' {
+			win.add_qr_code(c.id, if c.text != '' { c.text } else { 'https://vlang.io' },
+				'SCAN QR', if c.height > 0 { c.height } else { 145 })
+		}
+		'rich_text_editor' {
+			win.add_rich_text_editor(c.id, c.text, 'Rich WYSIWYG Document Ready.',
+				if c.height > 0 { c.height } else { 135 })
+		}
+		'multi_select' {
+			win.add_multi_select(c.id, c.text, ['Metal 3', 'CoreAnimation', 'SwiftUI', 'AppKit'],
+				['Metal 3'])
+		}
+		'file_upload_list' {
+			win.add_file_upload_list(c.id, c.text, ['macos_arm64.pkg', 'hdr_shaders.metallib'],
+				['14.2 MB', '8.6 MB'], [100.0, 68.0], if c.height > 0 { c.height } else { 125 })
+		}
+		'carousel' {
+			win.add_carousel(c.id, ['Metal 3 Engine', '70+ Native Controls'], [
+				'120 FPS',
+				'Zero Deps',
+			], ['FEATURED', 'NEW'], 0, if c.height > 0 { c.height } else { 125 })
+		}
+		'treemap_chart' {
+			win.add_treemap_chart(c.id, c.text, ['GPU Shaders', 'Textures', 'Audio DSP'],
+				[48.0, 32.0, 20.0], ['#00F5D4', '#A855F7', '#FF2A85'], if c.height > 0 {
+					c.height
+				} else {
+					145
+				})
+		}
+		'box_plot_chart' {
+			win.add_box_plot_chart(c.id, c.text, [
+				BoxPlotSeries{'M2 Max', 4.0, 7.0, 10.0, 14.0, 19.0},
+				BoxPlotSeries{'M3 Max', 3.0, 5.5, 8.0, 11.0, 15.0},
+				BoxPlotSeries{'M4 Max', 2.0, 4.0, 6.0, 8.5, 11.0},
+			], if c.height > 0 { c.height } else { 145 })
+		}
+		'quadrant_chart' {
+			win.add_quadrant_chart(c.id, c.text, 'Completeness of Vision', 'Ability to Execute',
+				[
+					QuadrantPoint{'SimpleGUI', 90.0, 94.0, 11.0, '#00F5D4'},
+					QuadrantPoint{'Electron', 58.0, 62.0, 8.0, '#F59E0B'},
+					QuadrantPoint{'Qt', 76.0, 74.0, 9.0, '#A855F7'},
+				], if c.height > 0 { c.height } else { 155 })
+		}
+		'flame_graph' {
+			win.add_flame_graph(c.id, c.text, [
+				FlameSpan{'main_loop', 0, 0.0, 100.0, '#EF4444'},
+				FlameSpan{'render_pass', 1, 5.0, 68.0, '#F97316'},
+				FlameSpan{'metal_draw', 2, 10.0, 48.0, '#F59E0B'},
+				FlameSpan{'physics', 1, 74.0, 26.0, '#8B5CF6'},
+			], if c.height > 0 { c.height } else { 140 })
+		}
+		'video_timeline' {
+			win.add_video_timeline(c.id, c.text, [
+				'V1 · 4K ProRes',
+				'A1 · Spatial Stem',
+				'FX · HDR Bloom',
+			], 18.5, 60.0, if c.height > 0 { c.height } else { 135 })
+		}
+		'curve_editor' {
+			win.add_curve_editor(c.id, c.text, 0.25, 0.10, 0.25, 1.00, if c.height > 0 {
+				c.height
+			} else {
+				155
+			})
+		}
+		'mixer_channel_strip' {
+			win.add_mixer_channel_strip(c.id, c.text, ['VOX', 'SYNTH', 'BASS', 'MASTER'],
+				[82.0, 74.0, 68.0, 90.0], [0.0, -0.15, 0.10, 0.0], if c.height > 0 {
+					c.height
+				} else {
+					145
+				})
+		}
+		'spectrogram' {
+			win.add_spectrogram(c.id, c.text, 'cyber_magma', 880.0, 20000.0, if c.height > 0 {
+				c.height
+			} else {
+				135
+			})
+		}
+		'attitude_indicator' {
+			win.add_attitude_indicator(c.id, c.text, 6.5, -12.0, 284.0, 36500.0, if c.height > 0 {
+				c.height
+			} else {
+				165
+			})
+		}
+		'schedule_planner' {
+			win.add_schedule_planner(c.id, c.text, [
+				ScheduleEvent{'Design Sync', 0, 9.0, 2.0, '#00F5D4'},
+				ScheduleEvent{'Metal Audit', 1, 11.0, 2.0, '#38BDF8'},
+				ScheduleEvent{'DSP Tuning', 2, 10.0, 3.0, '#A855F7'},
+			], if c.height > 0 { c.height } else { 140 })
+		}
+		'mind_map' {
+			win.add_mind_map(c.id, c.text, ['AppKit Core', 'HDR Shaders', 'Audio Synth', 'Form Designer'], [
+				'NSView',
+				'Metal 3',
+				'16 SFX',
+				'RAD',
+			], [
+				'#00F5D4',
+				'#38BDF8',
+				'#A855F7',
+				'#10B981',
+			], if c.height > 0 { c.height } else { 135 })
+		}
+		'er_diagram' {
+			win.add_er_diagram(c.id, c.text, ['users', 'projects', 'deployments'],
+				['🔑 id INT\nemail TEXT', '🔑 id INT\n🔗 owner_id', '🔑 id INT\n🔗 proj_id'],
+				if c.height > 0 { c.height } else { 135 })
+		}
+		'query_builder' {
+			win.add_query_builder(c.id, 'AND', [
+				QueryRule{'region', '=', 'us-west-1'},
+				QueryRule{'latency_ms', '<', '25'},
+			], if c.height > 0 { c.height } else { 130 })
+		}
+		'world_map_traffic' {
+			win.add_world_map_traffic(c.id, c.text, 'US-WEST', 11.4, 8, if c.height > 0 {
+				c.height
+			} else {
+				145
+			})
+		}
+		'gamepad_controller' {
+			win.add_gamepad_controller(c.id, c.text, 0.35, -0.20, -0.15, 0.45, 0b0101,
+				if c.height > 0 { c.height } else { 135 })
+		}
+		'cpu_core_map' {
+			win.add_cpu_core_map(c.id, c.text, [78.0, 84.0, 62.0, 91.0, 45.0, 52.0, 38.0, 67.0],
+				52.4, 4.2, if c.height > 0 { c.height } else { 135 })
+		}
+		'radial_menu' {
+			win.add_radial_menu(c.id, c.text, ['BUILD', 'RUN', 'PROFILE', 'DEBUG', 'DEPLOY', 'EXPORT'], [
+				'🔨',
+				'▶️',
+				'🔥',
+				'🐞',
+				'🚀',
+				'📦',
+			], 0, if c.height > 0 {
+				c.height
+			} else {
+				165
+			})
+		}
+		'pivot_table' {
+			win.add_pivot_table(c.id, c.text, ['US-West', 'EU-Central', 'AP-Tokyo'],
+				['Q1', 'Q2', 'Q3', 'Q4'], [
+					[120.0, 145.0, 168.0, 194.0],
+					[98.0, 112.0, 134.0, 156.0],
+					[84.0, 96.0, 118.0, 142.0],
+				], if c.height > 0 { c.height } else { 140 })
+		}
+		else {
+			win.add_label(c.id, c.text)
+		}
+	}
+	eff_w := effective_control_width(c)
+	if eff_w > 0 {
+		win.set_control_width(c.id, eff_w)
+	}
+	if c.height > 0 {
+		win.set_control_height(c.id, c.height)
+	}
+	if c.expand_fill && c.control_type != 'divider' {
+		win.set_control_expand_fill(c.id, true)
+	}
+	if c.placeholder != '' {
+		win.set_placeholder(c.id, c.placeholder)
+	}
+	if c.tooltip != '' {
+		win.set_tooltip(c.id, c.tooltip)
+	}
+	if !c.enabled || c.locked {
+		win.set_control_enabled(c.id, false)
+	}
+	if !c.visible {
+		win.set_control_visible(c.id, false)
+	}
 }
 
 // build_window_from_spec creates a new SimpleWindow and populates its controls from a FormSpec.
@@ -2113,6 +2873,7 @@ pub fn (win &SimpleWindow) export_form_spec() FormSpec {
 			enabled:          ctrl.enabled
 			visible:          ctrl.visible
 			checked:          ctrl.checked
+			expand_fill:      ctrl.expand_fill
 			tab_order:        i + 1
 		}
 		y_cursor += h + 12

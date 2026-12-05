@@ -72,7 +72,10 @@ pub fn apply_secure_pragmas(mut db sqlite.DB) ! {
 pub fn open_db(path string) !sqlite.DB {
 	ensure_db_dir(path) or { return err }
 	mut db := sqlite.connect(path) or { return err }
-	apply_secure_pragmas(mut db) or { return err }
+	apply_secure_pragmas(mut db) or {
+		db.close() or {}
+		return err
+	}
 	return db
 }
 

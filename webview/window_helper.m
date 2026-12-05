@@ -117,11 +117,6 @@ void rad_window_set_fullscreen(void* window_handle, int fullscreen) {
     };
 
     rad_run_on_main_async_or_now(apply_fullscreen);
-
-    if (fullscreen) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(150 * NSEC_PER_MSEC)), dispatch_get_main_queue(), apply_fullscreen);
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(350 * NSEC_PER_MSEC)), dispatch_get_main_queue(), apply_fullscreen);
-    }
 }
 
 void rad_window_minimize(void* window_handle) {
@@ -534,9 +529,12 @@ void rad_window_set_borderless(void* window_handle, int borderless) {
         NSWindow* window = (NSWindow*)window_handle;
         if (borderless) {
             Class cls = [window class];
-            IMP yesImp = imp_implementationWithBlock(^BOOL(id _self) { return YES; });
-            class_replaceMethod(cls, @selector(canBecomeKeyWindow), yesImp, "c@:");
-            class_replaceMethod(cls, @selector(canBecomeMainWindow), yesImp, "c@:");
+            static IMP s_yes_imp = NULL;
+            if (!s_yes_imp) {
+                s_yes_imp = imp_implementationWithBlock(^BOOL(id _self) { return YES; });
+            }
+            class_replaceMethod(cls, @selector(canBecomeKeyWindow), s_yes_imp, "c@:");
+            class_replaceMethod(cls, @selector(canBecomeMainWindow), s_yes_imp, "c@:");
             [window setStyleMask:NSWindowStyleMaskBorderless];
             [window makeKeyAndOrderFront:nil];
         } else {

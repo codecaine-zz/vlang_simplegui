@@ -1,3 +1,5 @@
+#!/usr/bin/env -S v run
+
 import os
 
 struct Dependency {

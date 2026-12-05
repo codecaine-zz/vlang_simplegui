@@ -10,12 +10,9 @@ fn get_vmod_value(content string, key string) string {
 	lines := content.split_into_lines()
 	for line in lines {
 		trimmed := line.trim_space()
-		if trimmed.starts_with(key) {
-			parts := trimmed.split(':')
-			if parts.len >= 2 {
-				val := parts[1].trim_space()
-				return val.trim_left('\'"').trim_right('\',"')
-			}
+		if trimmed.starts_with(key) && trimmed.contains(':') {
+			val := trimmed.all_after(':').trim_space()
+			return val.trim_left('\'"').trim_right('\',"')
 		}
 	}
 	return ''

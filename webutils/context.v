@@ -313,7 +313,10 @@ pub fn (c &Context) secure() bool {
 pub fn (c &Context) hostname() string {
 	host := c.header('Host')
 	if host.starts_with('[') {
-		return host.all_before(']') + ']'
+		if idx := host.index(']') {
+			return host[..idx + 1]
+		}
+		return host
 	}
 	return host.all_before(':')
 }

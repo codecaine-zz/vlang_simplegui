@@ -15,6 +15,10 @@ pub fn render_template(template string, vars map[string]string) string {
 
 // render_template_fn dynamically substitutes {{ variable }} and {{ variable | default }} tags using a resolver function.
 pub fn render_template_fn(template string, resolver fn (key string) ?string) string {
+	return render_template_fn_with_default(template, resolver, false)
+}
+
+fn render_template_fn_with_default(template string, resolver fn (key string) ?string, escape_default bool) string {
 	if !template.contains('{{') {
 		return template
 	}
@@ -40,7 +44,11 @@ pub fn render_template_fn(template string, resolver fn (key string) ?string) str
 				if val := resolver(key) {
 					sb.write_string(val)
 				} else if has_default {
-					sb.write_string(default_val)
+					sb.write_string(if escape_default {
+						escape_html_text(default_val)
+					} else {
+						default_val
+					})
 				}
 				i = end_idx + 2
 				continue

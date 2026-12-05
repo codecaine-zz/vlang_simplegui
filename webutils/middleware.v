@@ -189,6 +189,7 @@ pub struct RateLimitConfig {
 pub:
 	window_ms int    = 60_000
 	max       int    = 100
+	max_keys  int    = 10_000
 	message   string = 'Too many requests, please try again later.'
 	key       KeyFn  = default_rate_key // bucket key (default: client IP)
 	headers   bool   = true             // send RateLimit-* headers (IETF draft)
@@ -216,7 +217,8 @@ pub fn rate_limit(cfg RateLimitConfig) Handler {
 		key := cfg.key(c)
 		now := time.now().unix_milli()
 		store.mu.lock()
-		if now - store.last_gc > i64(cfg.window_ms) && store.hits.len > 1000 {
+		over_cap := cfg.max_keys > 0 && store.hits.len >= cfg.max_keys
+		if (now - store.last_gc > i64(cfg.window_ms) && store.hits.len > 1000) || over_cap {
 			mut dead := []string{}
 			for k, e in store.hits {
 				if e.reset_at <= now {
@@ -225,6 +227,9 @@ pub fn rate_limit(cfg RateLimitConfig) Handler {
 			}
 			for k in dead {
 				store.hits.delete(k)
+			}
+			if cfg.max_keys > 0 && store.hits.len >= cfg.max_keys && key !in store.hits {
+				store.hits.clear()
 			}
 			store.last_gc = now
 		}

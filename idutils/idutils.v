@@ -19,7 +19,8 @@ pub fn new_ulid() string {
 
 // ulid_at_time generates a 26-character ULID for a specific timestamp.
 pub fn ulid_at_time(t time.Time) string {
-	ts_ms := u64(t.unix_milli())
+	raw_ms := t.unix_milli()
+	ts_ms := if raw_ms > 0 { u64(raw_ms) } else { u64(0) }
 	mut chars := []u8{len: 26}
 
 	// 48-bit timestamp -> 10 characters (high to low)
@@ -69,7 +70,7 @@ pub fn is_valid_ulid(s string) bool {
 	}
 	for b in s {
 		c := if b >= `a` && b <= `z` { b - 32 } else { b }
-		if c !in crockford_alphabet.bytes() {
+		if crockford_alphabet.index_u8(c) == -1 {
 			return false
 		}
 	}

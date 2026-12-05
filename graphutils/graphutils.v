@@ -601,19 +601,32 @@ pub fn (g WeightedGraph[T]) distances_from(from T) map[T]f64 {
 	return out
 }
 
+struct RawEdge {
+	u int
+	v int
+	w f64
+}
+
 // minimum_spanning_tree returns the MST/forest edges via Kruskal (undirected semantics).
 pub fn (g WeightedGraph[T]) minimum_spanning_tree() []Edge[T] {
 	mut edges := []Edge[T]{}
-	mut raw := [][]f64{}
+	mut raw := []RawEdge{}
 	for a, list in g.adj {
 		for e in list {
-			raw << [f64(a), f64(e.to), e.w]
+			if !g.directed && a > e.to {
+				continue
+			}
+			raw << RawEdge{
+				u: a
+				v: e.to
+				w: e.w
+			}
 		}
 	}
-	raw.sort_with_compare(fn (x &[]f64, y &[]f64) int {
-		return if x[2] < y[2] {
+	raw.sort_with_compare(fn (x &RawEdge, y &RawEdge) int {
+		return if x.w < y.w {
 			-1
-		} else if x[2] > y[2] {
+		} else if x.w > y.w {
 			1
 		} else {
 			0
@@ -621,8 +634,8 @@ pub fn (g WeightedGraph[T]) minimum_spanning_tree() []Edge[T] {
 	})
 	mut uf := new_union_find(g.nodes.len)
 	for r in raw {
-		if uf.union(int(r[0]), int(r[1])) {
-			edges << Edge[T]{g.nodes[int(r[0])], g.nodes[int(r[1])], r[2]}
+		if uf.union(r.u, r.v) {
+			edges << Edge[T]{g.nodes[r.u], g.nodes[r.v], r.w}
 		}
 	}
 	return edges

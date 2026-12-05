@@ -52,6 +52,9 @@ pub fn split_sql_statements(script string) []string {
 				i++
 			}
 			i += 2
+			if i > n {
+				i = n
+			}
 			continue
 		}
 		if c.is_letter() || c == `_` {

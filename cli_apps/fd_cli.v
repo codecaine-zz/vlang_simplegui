@@ -27,7 +27,12 @@ fn main() {
 	if app.command_exists('fd') {
 		mut args := []string{}
 		if ext.len > 0 {
-			args << ['-e', ext]
+			for raw_ext in ext.split(',') {
+				clean_ext := raw_ext.trim_space().trim_left('.')
+				if clean_ext.len > 0 {
+					args << ['-e', clean_ext]
+				}
+			}
 		}
 		if pat.len > 0 {
 			args << pat

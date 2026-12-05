@@ -829,14 +829,16 @@ pub fn table_to_markdown(headers []string, rows [][]string) string {
 		return ''
 	}
 	mut sb := strings.new_builder(128)
-	sb.write_string('| ' + headers.join(' | ') + ' |\n')
+	esc_headers := headers.map(it.replace('|', '\\|').replace('\r', '').replace('\n', ' '))
+	sb.write_string('| ' + esc_headers.join(' | ') + ' |\n')
 	mut sep := []string{cap: headers.len}
-	for h in headers {
+	for h in esc_headers {
 		sep << strings.repeat(`-`, if h.len > 3 { h.len } else { 3 })
 	}
 	sb.write_string('| ' + sep.join(' | ') + ' |\n')
 	for row in rows {
-		sb.write_string('| ' + row.join(' | ') + ' |\n')
+		esc_row := row.map(it.replace('|', '\\|').replace('\r', '').replace('\n', ' '))
+		sb.write_string('| ' + esc_row.join(' | ') + ' |\n')
 	}
 	return sb.str()
 }

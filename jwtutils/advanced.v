@@ -109,8 +109,8 @@ pub fn verify_jwt_with(token string, secret string, opts VerifyOptions) !JWTClai
 	check_header_alg(parts[0], opts.algorithm.name())!
 	unsigned_token := '${parts[0]}.${parts[1]}'
 	expected := hmac_for(opts.algorithm, secret.bytes(), unsigned_token.bytes())
-	given := base64.url_decode(parts[2])
-	if !constant_time_eq(given, expected) {
+	expected_b64 := b64url(expected)
+	if !constant_time_eq(parts[2].bytes(), expected_b64.bytes()) {
 		return error('invalid JWT signature')
 	}
 	claims := json2.decode[JWTClaims](base64.url_decode_str(parts[1])) or {
@@ -120,21 +120,25 @@ pub fn verify_jwt_with(token string, secret string, opts VerifyOptions) !JWTClai
 		return error('invalid negative timestamp claim')
 	}
 	now := if opts.now_unix > 0 { opts.now_unix } else { time.utc().unix() }
-	leeway := if opts.leeway_seconds > 0 { opts.leeway_seconds } else { i64(0) }
+	leeway := if opts.leeway_seconds > 0 {
+		if opts.leeway_seconds > 315_360_000 { i64(315_360_000) } else { opts.leeway_seconds }
+	} else {
+		i64(0)
+	}
 	if opts.require_exp && claims.exp <= 0 {
 		return error('token is missing required exp claim')
 	}
-	if claims.exp != 0 && now > claims.exp + leeway {
+	if claims.exp != 0 && now - leeway > claims.exp {
 		return error('token has expired (exp: ${claims.exp}, now: ${now})')
 	}
 	if claims.nbf > 0 && now + leeway < claims.nbf {
 		return error('token not yet active (nbf: ${claims.nbf}, now: ${now})')
 	}
-	if claims.iat > 0 && claims.iat > now + leeway {
+	if claims.iat > 0 && claims.iat - leeway > now {
 		return error('token issued in the future (iat: ${claims.iat}, now: ${now})')
 	}
 	if opts.max_age_seconds > 0
-		&& (claims.iat <= 0 || now - claims.iat > opts.max_age_seconds + leeway) {
+		&& (claims.iat <= 0 || now - claims.iat - leeway > opts.max_age_seconds) {
 		return error('token exceeds max age of ${opts.max_age_seconds}s')
 	}
 	if opts.issuer != '' && claims.iss != opts.issuer {
@@ -148,6 +152,9 @@ pub fn verify_jwt_with(token string, secret string, opts VerifyOptions) !JWTClai
 
 // refresh_jwt verifies `token` and re-issues it with a fresh iat/exp of `ttl_seconds`.
 pub fn refresh_jwt(token string, secret string, ttl_seconds i64, opts VerifyOptions) !string {
+	if ttl_seconds <= 0 {
+		return error('ttl_seconds must be positive')
+	}
 	mut claims := verify_jwt_with(token, secret, opts)!
 	now := if opts.now_unix > 0 { opts.now_unix } else { time.utc().unix() }
 	claims.iat = now

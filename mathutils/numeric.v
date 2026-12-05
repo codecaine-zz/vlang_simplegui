@@ -21,7 +21,13 @@ pub fn approx_equal(a f64, b f64, rel_tol f64, abs_tol f64) bool {
 
 // round_to rounds v to the given number of decimal places (half away from zero).
 pub fn round_to(v f64, decimals int) f64 {
+	if decimals < 0 || decimals > 300 || math.is_nan(v) || math.is_inf(v, 0) {
+		return v
+	}
 	p := math.pow(10, f64(decimals))
+	if math.is_inf(p, 0) || math.is_inf(v * p, 0) {
+		return v
+	}
 	return math.round(v * p) / p
 }
 

@@ -76,6 +76,9 @@ pub fn parse_ipv6(addr string) ![]u8 {
 		s = s[1..s.len - 1]
 	}
 	if i := s.index('%') {
+		if i == s.len - 1 {
+			return error('invalid empty IPv6 zone id in "${addr}"')
+		}
 		s = s[..i]
 	}
 	if s.count('::') > 1 || s.len == 0 {
@@ -396,14 +399,17 @@ const non_public_nets = [
 	'::/128',
 	'::1/128',
 	'::/96',
+	'::ffff:0:0/96',
 	'64:ff9b::/96',
 	'64:ff9b:1::/48',
 	'100::/64',
 	'2001::/23',
+	'2001:20::/28',
 	'2001:db8::/32',
 	'2002::/16',
 	'fc00::/7',
 	'fe80::/10',
+	'fec0::/10',
 	'ff00::/8',
 ]
 

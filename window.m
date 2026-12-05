@@ -12070,6 +12070,86 @@ void window_set_control_font_name_by_name(main__WindowInfo *info, const char *na
   }
 }
 
+static void apply_sf_symbol_to_button(NSButton *btn, NSString *symStr) {
+  if (!btn) return;
+  if ([symStr length] == 0) {
+    [btn setImage:nil];
+    [btn setImagePosition:NSNoImage];
+    return;
+  }
+  if (@available(macOS 11.0, *)) {
+    NSImage *img = [NSImage imageWithSystemSymbolName:symStr accessibilityDescription:nil];
+    if (img) {
+      [btn setImage:img];
+      NSString *title = [btn title];
+      [btn setImagePosition:(title && [title length] > 0 ? NSImageLeading : NSImageOnly)];
+    }
+  }
+}
+
+void window_set_control_icon_by_name(main__WindowInfo *info, const char *name, const char *symbol_name) {
+  if (!info || !info->app_delegate || !name) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *controlName = nsstring(name);
+  NSString *symStr = (symbol_name && strlen(symbol_name) > 0)
+      ? [nsstring(symbol_name) stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+      : @"";
+  void (^runBlock)(void) = ^{
+    NSView *view = [delegate viewForControlName:controlName];
+    if (!view) {
+      NSToolbarItem *tbItem = delegate.toolbarItems[controlName] ?: delegate.toolbarItems[[controlName lowercaseString]];
+      if (tbItem) {
+        if ([symStr length] == 0) {
+          [tbItem setImage:nil];
+        } else if (@available(macOS 11.0, *)) {
+          NSImage *img = [NSImage imageWithSystemSymbolName:symStr accessibilityDescription:nil];
+          if (img) {
+            [tbItem setImage:img];
+          }
+        }
+      }
+      return;
+    }
+    if ([view isKindOfClass:[NSButton class]]) {
+      apply_sf_symbol_to_button((NSButton *)view, symStr);
+    } else if ([view isKindOfClass:[NSImageView class]]) {
+      NSImageView *iv = (NSImageView *)view;
+      if ([symStr length] == 0) {
+        [iv setImage:nil];
+      } else if (@available(macOS 11.0, *)) {
+        NSImage *img = [NSImage imageWithSystemSymbolName:symStr accessibilityDescription:nil];
+        if (img) {
+          [iv setImage:img];
+        }
+      }
+    } else if ([view isKindOfClass:[NSSegmentedControl class]]) {
+      NSSegmentedControl *seg = (NSSegmentedControl *)view;
+      if ([seg segmentCount] > 0) {
+        if ([symStr length] == 0) {
+          [seg setImage:nil forSegment:0];
+        } else if (@available(macOS 11.0, *)) {
+          NSImage *img = [NSImage imageWithSystemSymbolName:symStr accessibilityDescription:nil];
+          if (img) {
+            [seg setImage:img forSegment:0];
+          }
+        }
+      }
+    } else if ([view isKindOfClass:[NSStackView class]]) {
+      for (NSView *sub in [(NSStackView *)view arrangedSubviews]) {
+        if ([sub isKindOfClass:[NSButton class]]) {
+          apply_sf_symbol_to_button((NSButton *)sub, symStr);
+          break;
+        }
+      }
+    }
+  };
+  if ([NSThread isMainThread]) {
+    runBlock();
+  } else {
+    dispatch_sync(dispatch_get_main_queue(), runBlock);
+  }
+}
+
 void window_set_padding(main__WindowInfo *info, int padding) {
   AppDelegate *delegate = (AppDelegate *)info->app_delegate;
   dispatch_async(dispatch_get_main_queue(), ^{
@@ -17609,7 +17689,7 @@ void window_set_time_picker_value(main__WindowInfo *info, const char *name, cons
 
 const char *window_get_time_picker_value(main__WindowInfo *info, const char *name) {
   AppDelegate *delegate = (AppDelegate *)info->app_delegate;
-  __block const char *res = "";
+  __block const char *res = NULL;
   void (^runBlock)(void) = ^{
     NSView *view = [delegate viewForControlName:nsstring(name)];
     if ([view isKindOfClass:[NSDatePicker class]]) {
@@ -17628,7 +17708,7 @@ const char *window_get_time_picker_value(main__WindowInfo *info, const char *nam
   } else {
     dispatch_sync(dispatch_get_main_queue(), runBlock);
   }
-  return res;
+  return res ? res : strdup("");
 }
 
 void window_add_tray_icon_control(main__WindowInfo *info, const char *name, const char *symbol, const char *title) {
@@ -17731,7 +17811,7 @@ void window_set_code_editor_value(main__WindowInfo *info, const char *name, cons
 
 const char *window_get_code_editor_value(main__WindowInfo *info, const char *name) {
   AppDelegate *delegate = (AppDelegate *)info->app_delegate;
-  __block const char *res = "";
+  __block const char *res = NULL;
   void (^runBlock)(void) = ^{
     NSView *view = [delegate viewForControlName:nsstring(name)];
     if ([view isKindOfClass:[NSScrollView class]]) {
@@ -17749,7 +17829,7 @@ const char *window_get_code_editor_value(main__WindowInfo *info, const char *nam
   } else {
     dispatch_sync(dispatch_get_main_queue(), runBlock);
   }
-  return res;
+  return res ? res : strdup("");
 }
 
 void *window_add_timeline_view_control(main__WindowInfo *info, const char *name, int height) {
@@ -20753,6 +20833,7 @@ void *window_add_date_range_picker_control(main__WindowInfo *info, const char *n
       [fmt setDateFormat:@"yyyy-MM-dd"];
       NSDate *d = [fmt dateFromString:sDate];
       if (d) [dp1 setDateValue:d];
+      [fmt release];
     }
     [stack addArrangedSubview:dp1];
     
@@ -20769,6 +20850,7 @@ void *window_add_date_range_picker_control(main__WindowInfo *info, const char *n
       [fmt setDateFormat:@"yyyy-MM-dd"];
       NSDate *d = [fmt dateFromString:eDate];
       if (d) [dp2 setDateValue:d];
+      [fmt release];
     }
     [stack addArrangedSubview:dp2];
     
@@ -20780,10 +20862,10 @@ void *window_add_date_range_picker_control(main__WindowInfo *info, const char *n
 }
 
 const char *window_get_date_range_start(main__WindowInfo *info, const char *name) {
-  if (!info || !info->app_delegate) return "";
+  if (!info || !info->app_delegate) return strdup("");
   AppDelegate *delegate = (AppDelegate *)info->app_delegate;
   NSString *nameStr = nsstring(name);
-  __block NSString *res = @"";
+  __block const char *res = NULL;
   void (^runBlock)(void) = ^{
     NSView *v = delegate.controlsByName[[nameStr lowercaseString]];
     if ([v isKindOfClass:[NSStackView class]]) {
@@ -20791,21 +20873,23 @@ const char *window_get_date_range_start(main__WindowInfo *info, const char *name
         if ([sub isKindOfClass:[NSDatePicker class]] && [[sub identifier] hasSuffix:@"_start"]) {
           NSDateFormatter *fmt = [[NSDateFormatter alloc] init];
           [fmt setDateFormat:@"yyyy-MM-dd"];
-          res = [fmt stringFromDate:[(NSDatePicker *)sub dateValue]];
+          NSString *s = [fmt stringFromDate:[(NSDatePicker *)sub dateValue]];
+          if (s) res = strdup([s UTF8String]);
+          [fmt release];
           break;
         }
       }
     }
   };
   if ([NSThread isMainThread]) { runBlock(); } else { dispatch_sync(dispatch_get_main_queue(), runBlock); }
-  return [res UTF8String] ? [res UTF8String] : "";
+  return res ? res : strdup("");
 }
 
 const char *window_get_date_range_end(main__WindowInfo *info, const char *name) {
-  if (!info || !info->app_delegate) return "";
+  if (!info || !info->app_delegate) return strdup("");
   AppDelegate *delegate = (AppDelegate *)info->app_delegate;
   NSString *nameStr = nsstring(name);
-  __block NSString *res = @"";
+  __block const char *res = NULL;
   void (^runBlock)(void) = ^{
     NSView *v = delegate.controlsByName[[nameStr lowercaseString]];
     if ([v isKindOfClass:[NSStackView class]]) {
@@ -20813,14 +20897,16 @@ const char *window_get_date_range_end(main__WindowInfo *info, const char *name) 
         if ([sub isKindOfClass:[NSDatePicker class]] && [[sub identifier] hasSuffix:@"_end"]) {
           NSDateFormatter *fmt = [[NSDateFormatter alloc] init];
           [fmt setDateFormat:@"yyyy-MM-dd"];
-          res = [fmt stringFromDate:[(NSDatePicker *)sub dateValue]];
+          NSString *s = [fmt stringFromDate:[(NSDatePicker *)sub dateValue]];
+          if (s) res = strdup([s UTF8String]);
+          [fmt release];
           break;
         }
       }
     }
   };
   if ([NSThread isMainThread]) { runBlock(); } else { dispatch_sync(dispatch_get_main_queue(), runBlock); }
-  return [res UTF8String] ? [res UTF8String] : "";
+  return res ? res : strdup("");
 }
 
 void window_set_date_range(main__WindowInfo *info, const char *name, const char *start_date, const char *end_date) {
@@ -30921,6 +31007,3487 @@ const char *window_get_color_wheel_hex(main__WindowInfo *info, const char *name)
   return strdup([res UTF8String]);
 }
 
+// ============================================================================
+// 46. Before / After Image & Render Pass Split Comparison Slider (SGImageCompareSliderView)
+// ============================================================================
+@interface SGImageCompareSliderView : NSView
+@property (nonatomic, copy) NSString *leftLabel;
+@property (nonatomic, copy) NSString *rightLabel;
+@property (nonatomic, assign) double splitPct;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@property (nonatomic, copy) NSString *controlName;
+@property (nonatomic, assign) void *winPtr;
+@end
+
+@implementation SGImageCompareSliderView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_leftLabel release];
+  [_rightLabel release];
+  [_controlName release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  double pct = MIN(95.0, MAX(5.0, self.splitPct));
+  CGFloat splitX = 6.0 + (b.size.width - 12.0) * (pct / 100.0);
+
+  // Left Pass (Wireframe / SDR Before)
+  [NSGraphicsContext saveGraphicsState];
+  NSRectClip(NSMakeRect(2, 2, MAX(2.0, splitX - 2.0), b.size.height - 4));
+  [[NSColor colorWithSRGBRed:0.07 green:0.10 blue:0.18 alpha:0.95] setFill];
+  NSRectFill(b);
+  [[g2 colorWithAlphaComponent:0.24] setStroke];
+  for (CGFloat x = 14; x < b.size.width; x += 22) {
+    NSBezierPath *gl = [NSBezierPath bezierPath];
+    [gl moveToPoint:NSMakePoint(x, 0)];
+    [gl lineToPoint:NSMakePoint(x, b.size.height)];
+    [gl stroke];
+  }
+  NSPoint center = NSMakePoint(b.size.width * 0.5, b.size.height * 0.54);
+  CGFloat rad = MIN(b.size.width, b.size.height) * 0.28;
+  [[g2 colorWithAlphaComponent:0.75] setStroke];
+  NSBezierPath *wireSphere = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(center.x - rad, center.y - rad, rad * 2, rad * 2)];
+  wireSphere.lineWidth = 1.5;
+  [wireSphere stroke];
+  [NSGraphicsContext restoreGraphicsState];
+
+  // Right Pass (Metal 3 PBR Ray-Traced HDR After)
+  [NSGraphicsContext saveGraphicsState];
+  NSRectClip(NSMakeRect(splitX, 2, MAX(2.0, b.size.width - splitX - 2.0), b.size.height - 4));
+  NSGradient *hdrGrad = [[[NSGradient alloc] initWithStartingColor:[NSColor colorWithSRGBRed:0.05 green:0.16 blue:0.28 alpha:1.0]
+                                                       endingColor:[NSColor colorWithSRGBRed:0.16 green:0.05 blue:0.26 alpha:1.0]] autorelease];
+  [hdrGrad drawInRect:b angle:35.0];
+  NSGradient *orbGrad = [[[NSGradient alloc] initWithStartingColor:[NSColor whiteColor] endingColor:g1] autorelease];
+  NSBezierPath *solidSphere = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(center.x - rad, center.y - rad, rad * 2, rad * 2)];
+  [orbGrad drawInBezierPath:solidSphere relativeCenterPosition:NSMakePoint(-0.3, -0.3)];
+  [[g1 colorWithAlphaComponent:0.85] setStroke];
+  solidSphere.lineWidth = 2.2;
+  [solidSphere stroke];
+  [NSGraphicsContext restoreGraphicsState];
+
+  // Labels (clipped to left and right of splitX so neither crosses the divider)
+  NSMutableParagraphStyle *pLeft = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pLeft.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSMutableParagraphStyle *pRight = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pRight.alignment = NSTextAlignmentRight;
+  pRight.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSString *lText = [NSString stringWithFormat:@"◀ %@", self.leftLabel ?: @"SDR WIREFRAME"];
+  NSString *rText = [NSString stringWithFormat:@"%@ ▶ (%.0f%%)", self.rightLabel ?: @"METAL 3 PBR HDR", pct];
+  [lText drawInRect:NSMakeRect(10, 8, MAX(30.0, splitX - 16.0), 15) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), g2, pLeft)];
+  [rText drawInRect:NSMakeRect(splitX + 6.0, 8, MAX(30.0, b.size.width - splitX - 16.0), 15) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), g1, pRight)];
+
+  // Split Curtain Divider & Handle
+  [[NSColor whiteColor] setStroke];
+  NSBezierPath *divLine = [NSBezierPath bezierPath];
+  [divLine moveToPoint:NSMakePoint(splitX, 4)];
+  [divLine lineToPoint:NSMakePoint(splitX, b.size.height - 4)];
+  divLine.lineWidth = 2.0;
+  [divLine stroke];
+
+  NSRect knobRect = NSMakeRect(splitX - 13, b.size.height * 0.5 - 13, 26, 26);
+  NSBezierPath *knob = [NSBezierPath bezierPathWithOvalInRect:knobRect];
+  [g1 setFill];
+  [knob fill];
+  [[NSColor whiteColor] setStroke];
+  knob.lineWidth = 1.6;
+  [knob stroke];
+  [@"◄►" drawAtPoint:NSMakePoint(splitX - 9, b.size.height * 0.5 - 6) withAttributes:sgTextAttrs(sgMonoFont(8.5, NSFontWeightBlack), [NSColor blackColor], nil)];
+
+  [[g1 colorWithAlphaComponent:0.52] setStroke];
+  card.lineWidth = 1.4;
+  [card stroke];
+}
+- (void)updateSplitFromEvent:(NSEvent *)event {
+  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+  CGFloat w = MAX(20.0, self.bounds.size.width - 12.0);
+  double pct = ((pt.x - 6.0) / w) * 100.0;
+  self.splitPct = MIN(95.0, MAX(5.0, pct));
+  [self setNeedsDisplay:YES];
+  if (self.winPtr && self.controlName) {
+    NSString *valStr = [NSString stringWithFormat:@"%.1f", self.splitPct];
+    vlang_dispatch_event(self.winPtr, [self.controlName UTF8String], "change", [valStr UTF8String]);
+  }
+}
+- (void)mouseDown:(NSEvent *)event {
+  window_play_sfx("ui_click");
+  [self updateSplitFromEvent:event];
+}
+- (void)mouseDragged:(NSEvent *)event {
+  [self updateSplitFromEvent:event];
+}
+@end
+
+void *window_add_image_compare_slider_control(main__WindowInfo *info, const char *name, const char *left_label, const char *right_label, double split_pct, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  int h = height > 80 ? height : 140;
+  __block SGImageCompareSliderView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGImageCompareSliderView alloc] initWithFrame:NSMakeRect(0, 0, 380, h)];
+    view.leftLabel = nsstring(left_label ?: "BEFORE (SDR)");
+    view.rightLabel = nsstring(right_label ?: "AFTER (HDR)");
+    view.splitPct = (split_pct >= 5.0 && split_pct <= 95.0) ? split_pct : 50.0;
+    view.appDelegate = delegate;
+    view.controlName = key;
+    view.winPtr = delegate.win_ptr;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:260].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_image_compare_split(main__WindowInfo *info, const char *name, double split_pct) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGImageCompareSliderView class]]) {
+      SGImageCompareSliderView *iv = (SGImageCompareSliderView *)v;
+      iv.splitPct = MIN(95.0, MAX(5.0, split_pct));
+      [iv setNeedsDisplay:YES];
+    }
+  });
+}
+
+double window_get_image_compare_split(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 50.0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block double res = 50.0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGImageCompareSliderView class]]) {
+      res = [(SGImageCompareSliderView *)v splitPct];
+    }
+  });
+  return res;
+}
+
+// ============================================================================
+// 47. Native CoreImage / Matrix QR Code & Barcode Generator (SGQRCodeView)
+// ============================================================================
+@interface SGQRCodeView : NSView
+@property (nonatomic, copy) NSString *payload;
+@property (nonatomic, copy) NSString *caption;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@property (nonatomic, copy) NSString *controlName;
+@property (nonatomic, assign) void *winPtr;
+@end
+
+@implementation SGQRCodeView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_payload release];
+  [_caption release];
+  [_controlName release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  CGFloat qrSide = MIN(b.size.width - 24.0, b.size.height - 36.0);
+  if (qrSide < 24.0) qrSide = 24.0;
+  NSRect qrRect = NSMakeRect((b.size.width - qrSide) * 0.5, 8.0, qrSide, qrSide);
+
+  NSBezierPath *qrBg = [NSBezierPath bezierPathWithRoundedRect:qrRect xRadius:6.0 yRadius:6.0];
+  [[NSColor whiteColor] setFill];
+  [qrBg fill];
+
+  // Deterministic 15x15 QR Matrix with Finder Patterns
+  int gridN = 15;
+  CGFloat pad = 6.0;
+  CGFloat cell = (qrSide - pad * 2.0) / gridN;
+  NSUInteger hash = [self.payload ?: @"https://vlang.io" hash];
+  [[NSColor colorWithSRGBRed:0.04 green:0.07 blue:0.14 alpha:1.0] setFill];
+  for (int r = 0; r < gridN; r++) {
+    for (int c = 0; c < gridN; c++) {
+      BOOL finderTL = (r < 4 && c < 4);
+      BOOL finderTR = (r < 4 && c >= gridN - 4);
+      BOOL finderBL = (r >= gridN - 4 && c < 4);
+      BOOL on = NO;
+      if (finderTL || finderTR || finderBL) {
+        int lr = (r >= gridN - 4) ? (r - (gridN - 4)) : r;
+        int lc = (c >= gridN - 4) ? (c - (gridN - 4)) : c;
+        on = (lr == 0 || lr == 3 || lc == 0 || lc == 3 || (lr >= 1 && lr <= 2 && lc >= 1 && lc <= 2));
+      } else {
+        on = (((hash >> ((r * 7 + c * 13) % 28)) ^ (r * 3 + c * 5)) & 1) != 0;
+      }
+      if (on) {
+        NSRectFill(NSMakeRect(qrRect.origin.x + pad + c * cell, qrRect.origin.y + pad + r * cell, ceil(cell), ceil(cell)));
+      }
+    }
+  }
+
+  NSMutableParagraphStyle *pCenter = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pCenter.alignment = NSTextAlignmentCenter;
+  NSString *cap = self.caption.length > 0 ? self.caption : @"SCAN QR PAYLOAD";
+  [cap drawInRect:NSMakeRect(6, b.size.height - 22, b.size.width - 12, 16)
+   withAttributes:sgTextAttrs(sgMonoFont(9.0, NSFontWeightBold), g1, pCenter)];
+
+  [[g1 colorWithAlphaComponent:0.52] setStroke];
+  card.lineWidth = 1.4;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  window_play_sfx("cyber_click");
+  if (self.winPtr && self.controlName) {
+    vlang_dispatch_event(self.winPtr, [self.controlName UTF8String], "click", [(self.payload ?: @"") UTF8String]);
+  }
+}
+@end
+
+void *window_add_qr_code_control(main__WindowInfo *info, const char *name, const char *payload, const char *caption, int size) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  int sz = size > 90 ? size : 145;
+  __block SGQRCodeView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGQRCodeView alloc] initWithFrame:NSMakeRect(0, 0, sz, sz)];
+    view.payload = nsstring(payload ?: "https://github.com/codecaine-zz/vlang_simplegui");
+    view.caption = nsstring(caption ?: "SCAN QR");
+    view.appDelegate = delegate;
+    view.controlName = key;
+    view.winPtr = delegate.win_ptr;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:sz].active = YES;
+    [view.heightAnchor constraintEqualToConstant:sz].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_qr_code_payload(main__WindowInfo *info, const char *name, const char *payload, const char *caption) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSString *pStr = nsstring(payload ?: "");
+  NSString *cStr = nsstring(caption ?: "");
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGQRCodeView class]]) {
+      SGQRCodeView *qr = (SGQRCodeView *)v;
+      qr.payload = pStr;
+      if (cStr.length > 0) qr.caption = cStr;
+      [qr setNeedsDisplay:YES];
+    }
+  });
+}
+
+const char *window_get_qr_code_payload(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return strdup("");
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block NSString *res = @"";
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGQRCodeView class]]) {
+      res = [(SGQRCodeView *)v payload] ?: @"";
+    }
+  });
+  return strdup([res UTF8String]);
+}
+
+// ============================================================================
+// 48. Rich Text WYSIWYG Formatting Editor (SGRichTextEditorView)
+// ============================================================================
+@interface SGRichTextEditorView : NSView
+@property (nonatomic, copy) NSString *editorTitle;
+@property (nonatomic, copy) NSString *textContent;
+@property (nonatomic, assign) int activeFormatMask;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@property (nonatomic, copy) NSString *controlName;
+@property (nonatomic, assign) void *winPtr;
+@end
+
+@implementation SGRichTextEditorView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_editorTitle release];
+  [_textContent release];
+  [_controlName release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  // Toolbar Strip
+  NSRect tbRect = NSMakeRect(6, 6, b.size.width - 12, 26);
+  [[NSColor colorWithSRGBRed:0.08 green:0.11 blue:0.20 alpha:0.95] setFill];
+  [[NSBezierPath bezierPathWithRoundedRect:tbRect xRadius:7.0 yRadius:7.0] fill];
+
+  NSArray<NSString *> *tools = @[@"B", @"I", @"U", @"S", @"H1", @"H2", @"• List", @"</>", @"🔗"];
+  CGFloat tx = 12.0;
+  for (int i = 0; i < (int)tools.count; i++) {
+    BOOL act = (self.activeFormatMask & (1 << i)) != 0;
+    CGFloat bw = (tools[i].length > 3) ? 48.0 : 32.0;
+    if (tx + bw > b.size.width - 10.0) break;
+    NSRect btnR = NSMakeRect(tx, 9, bw, 20);
+    if (act) {
+      [[g1 colorWithAlphaComponent:0.25] setFill];
+      [[NSBezierPath bezierPathWithRoundedRect:btnR xRadius:4.0 yRadius:4.0] fill];
+    }
+    NSMutableParagraphStyle *pCenter = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    pCenter.alignment = NSTextAlignmentCenter;
+    [tools[i] drawInRect:NSMakeRect(tx, 11, bw, 16)
+          withAttributes:sgTextAttrs(sgMonoFont(9.2, NSFontWeightBold), act ? g1 : [NSColor whiteColor], pCenter)];
+    tx += bw + 4.0;
+  }
+
+  // Document Canvas Area
+  NSRect docRect = NSMakeRect(10, 38, b.size.width - 20, MAX(24.0, b.size.height - 62));
+  [[NSColor colorWithSRGBRed:0.02 green:0.04 blue:0.08 alpha:0.85] setFill];
+  [[NSBezierPath bezierPathWithRoundedRect:docRect xRadius:8.0 yRadius:8.0] fill];
+
+  NSString *txt = self.textContent ?: @"Rich WYSIWYG Document Ready.";
+  [txt drawInRect:NSInsetRect(docRect, 8, 6)
+   withAttributes:sgTextAttrs(sgSysFont(11.0, (self.activeFormatMask & 1) ? NSFontWeightBold : NSFontWeightRegular), [NSColor whiteColor], nil)];
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSUInteger words = [[txt componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] count];
+  NSString *footer = [NSString stringWithFormat:@"📝 %@ • %lu words • %lu chars • UTF-8 WYSIWYG", self.editorTitle ?: @"RICH TEXT", (unsigned long)words, (unsigned long)txt.length];
+  [footer drawInRect:NSMakeRect(12, b.size.height - 19, MAX(40.0, b.size.width - 24.0), 15) withAttributes:sgTextAttrs(sgMonoFont(8.6, NSFontWeightSemibold), g2, pTrunc)];
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+  NSArray<NSString *> *tools = @[@"B", @"I", @"U", @"S", @"H1", @"H2", @"• List", @"</>", @"🔗"];
+  int hitIdx = -1;
+  if (pt.y <= 34.0) {
+    CGFloat tx = 12.0;
+    for (int i = 0; i < (int)tools.count; i++) {
+      CGFloat bw = (tools[i].length > 3) ? 48.0 : 32.0;
+      if (pt.x >= tx && pt.x <= tx + bw) {
+        hitIdx = i;
+        break;
+      }
+      tx += bw + 4.0;
+    }
+  }
+  if (hitIdx >= 0 && hitIdx < 9) {
+    self.activeFormatMask ^= (1 << hitIdx);
+  } else {
+    self.activeFormatMask ^= 1;
+  }
+  window_play_sfx("mech_key");
+  [self setNeedsDisplay:YES];
+  if (self.winPtr && self.controlName) {
+    vlang_dispatch_event(self.winPtr, [self.controlName UTF8String], "change", [(self.textContent ?: @"") UTF8String]);
+  }
+}
+@end
+
+void *window_add_rich_text_editor_control(main__WindowInfo *info, const char *name, const char *title, const char *initial_text, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  int h = height > 90 ? height : 135;
+  __block SGRichTextEditorView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGRichTextEditorView alloc] initWithFrame:NSMakeRect(0, 0, 440, h)];
+    view.editorTitle = nsstring(title ?: "RICH TEXT STUDIO");
+    view.textContent = nsstring(initial_text ?: "Welcome to SimpleGUI Rich Text WYSIWYG Editor.\nClick toolbar pills to toggle Bold, Italic, Headings & Code blocks.");
+    view.activeFormatMask = 0x11;
+    view.appDelegate = delegate;
+    view.controlName = key;
+    view.winPtr = delegate.win_ptr;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:320].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_rich_text_content(main__WindowInfo *info, const char *name, const char *text) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSString *tStr = nsstring(text ?: "");
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGRichTextEditorView class]]) {
+      SGRichTextEditorView *rt = (SGRichTextEditorView *)v;
+      rt.textContent = tStr;
+      [rt setNeedsDisplay:YES];
+    }
+  });
+}
+
+const char *window_get_rich_text_content(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return strdup("");
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block NSString *res = @"";
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGRichTextEditorView class]]) {
+      res = [(SGRichTextEditorView *)v textContent] ?: @"";
+    }
+  });
+  return strdup([res UTF8String]);
+}
+
+// ============================================================================
+// 49. Multi-Select Dropdown & Removable Pill Tag Selector (SGMultiSelectView)
+// ============================================================================
+@interface SGMultiSelectView : NSView
+@property (nonatomic, copy) NSString *placeholder;
+@property (nonatomic, strong) NSMutableArray<NSString *> *options;
+@property (nonatomic, strong) NSMutableArray<NSString *> *selectedItems;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@property (nonatomic, copy) NSString *controlName;
+@property (nonatomic, assign) void *winPtr;
+@end
+
+@implementation SGMultiSelectView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_placeholder release];
+  [_options release];
+  [_selectedItems release];
+  [_controlName release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:10.0 yRadius:10.0];
+  [bg setFill];
+  [card fill];
+
+  [self.placeholder drawAtPoint:NSMakePoint(10, 5) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), g1, nil)];
+
+  CGFloat x = 8.0;
+  CGFloat y = 21.0;
+  NSFont *pillFont = sgMonoFont(8.4, NSFontWeightBold);
+  for (NSString *opt in self.options) {
+    BOOL isSel = [self.selectedItems containsObject:opt];
+    NSString *lbl = isSel ? [NSString stringWithFormat:@"✓ %@ ×", opt] : [NSString stringWithFormat:@"+ %@", opt];
+    NSDictionary *pillAttrs = sgTextAttrs(pillFont, isSel ? g1 : [NSColor lightGrayColor], nil);
+    CGFloat textW = ceil([lbl sizeWithAttributes:pillAttrs].width);
+    CGFloat w = MAX(38.0, textW + 11.0);
+    if (x + w > b.size.width - 6.0) {
+      if (y + 42.0 <= b.size.height) {
+        x = 8.0;
+        y += 23.0;
+      } else {
+        break;
+      }
+    }
+    NSRect pr = NSMakeRect(x, y, w, 20.0);
+    NSBezierPath *pill = [NSBezierPath bezierPathWithRoundedRect:pr xRadius:10.0 yRadius:10.0];
+    if (isSel) {
+      [[g1 colorWithAlphaComponent:0.24] setFill];
+      [pill fill];
+      [g1 setStroke];
+    } else {
+      [[NSColor colorWithSRGBRed:0.10 green:0.14 blue:0.22 alpha:0.9] setFill];
+      [pill fill];
+      [[[NSColor whiteColor] colorWithAlphaComponent:0.22] setStroke];
+    }
+    pill.lineWidth = 1.2;
+    [pill stroke];
+    [lbl drawAtPoint:NSMakePoint(x + 5.5, y + 3.5) withAttributes:pillAttrs];
+    x += w + 4.5;
+  }
+
+  [[g1 colorWithAlphaComponent:0.45] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  if (self.options.count == 0) return;
+  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+  NSFont *pillFont = sgMonoFont(8.4, NSFontWeightBold);
+  CGFloat x = 8.0;
+  CGFloat y = 21.0;
+  int hitIdx = -1;
+  for (int i = 0; i < (int)self.options.count; i++) {
+    NSString *opt = self.options[i];
+    BOOL isSel = [self.selectedItems containsObject:opt];
+    NSString *lbl = isSel ? [NSString stringWithFormat:@"✓ %@ ×", opt] : [NSString stringWithFormat:@"+ %@", opt];
+    CGFloat textW = ceil([lbl sizeWithAttributes:sgTextAttrs(pillFont, [NSColor whiteColor], nil)].width);
+    CGFloat w = MAX(38.0, textW + 11.0);
+    if (x + w > self.bounds.size.width - 6.0) {
+      if (y + 42.0 <= self.bounds.size.height) {
+        x = 8.0;
+        y += 23.0;
+      } else {
+        break;
+      }
+    }
+    NSRect pr = NSMakeRect(x, y, w, 20.0);
+    if (NSPointInRect(pt, pr)) {
+      hitIdx = i;
+      break;
+    }
+    x += w + 4.5;
+  }
+  if (hitIdx < 0) {
+    hitIdx = MAX(0, MIN((int)self.options.count - 1, (int)((pt.x - 8.0) / 68.0)));
+  }
+  NSString *item = self.options[hitIdx];
+  if ([self.selectedItems containsObject:item]) {
+    [self.selectedItems removeObject:item];
+  } else {
+    [self.selectedItems addObject:item];
+  }
+  window_play_sfx("ui_click");
+  [self setNeedsDisplay:YES];
+  if (self.winPtr && self.controlName) {
+    NSString *csv = [self.selectedItems componentsJoinedByString:@","];
+    vlang_dispatch_event(self.winPtr, [self.controlName UTF8String], "change", [csv UTF8String]);
+  }
+}
+@end
+
+void *window_add_multi_select_control(main__WindowInfo *info, const char *name, const char *placeholder, const char **options, int opt_count, const char **selected_items, int sel_count) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *oArr = [NSMutableArray array];
+  NSMutableArray<NSString *> *sArr = [NSMutableArray array];
+  for (int i = 0; i < opt_count; i++) {
+    if (options && options[i]) [oArr addObject:nsstring(options[i])];
+  }
+  for (int i = 0; i < sel_count; i++) {
+    if (selected_items && selected_items[i]) [sArr addObject:nsstring(selected_items[i])];
+  }
+  __block SGMultiSelectView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGMultiSelectView alloc] initWithFrame:NSMakeRect(0, 0, 420, 48)];
+    view.placeholder = nsstring(placeholder ?: "MULTI-SELECT TAGS");
+    view.options = oArr;
+    view.selectedItems = sArr;
+    view.appDelegate = delegate;
+    view.controlName = key;
+    view.winPtr = delegate.win_ptr;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:280].active = YES;
+    [view.heightAnchor constraintEqualToConstant:48].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_multi_select_items(main__WindowInfo *info, const char *name, const char **selected_items, int sel_count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *sArr = [NSMutableArray array];
+  for (int i = 0; i < sel_count; i++) {
+    if (selected_items && selected_items[i]) [sArr addObject:nsstring(selected_items[i])];
+  }
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGMultiSelectView class]]) {
+      SGMultiSelectView *ms = (SGMultiSelectView *)v;
+      ms.selectedItems = sArr;
+      [ms setNeedsDisplay:YES];
+    }
+  });
+}
+
+const char *window_get_multi_select_items(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return strdup("");
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block NSString *res = @"";
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGMultiSelectView class]]) {
+      res = [[(SGMultiSelectView *)v selectedItems] componentsJoinedByString:@","] ?: @"";
+    }
+  });
+  return strdup([res UTF8String]);
+}
+
+// ============================================================================
+// 50. File Upload & Transfer Queue Manager (SGFileUploadListView)
+// ============================================================================
+@interface SGFileUploadListView : NSView
+@property (nonatomic, copy) NSString *queueTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *filenames;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *progresses;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGFileUploadListView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_queueTitle release];
+  [_filenames release];
+  [_progresses release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  [self.queueTitle drawAtPoint:NSMakePoint(12, 6) withAttributes:sgTextAttrs(sgMonoFont(9.2, NSFontWeightBold), g1, nil)];
+
+  int cnt = (int)MIN(self.filenames.count, self.progresses.count);
+  if (cnt > 0) {
+    CGFloat topY = 24.0;
+    CGFloat rowH = MAX(22.0, (b.size.height - topY - 6.0) / cnt);
+    for (int i = 0; i < cnt; i++) {
+      CGFloat ry = topY + i * rowH;
+      int pct = MIN(100, MAX(0, [self.progresses[i] intValue]));
+      NSString *fn = self.filenames[i];
+      NSString *st = (pct >= 100) ? @"✓ DONE" : [NSString stringWithFormat:@"%d%% • 48 MB/s", pct];
+      [fn drawAtPoint:NSMakePoint(12, ry + 1) withAttributes:sgTextAttrs(sgSysFont(10.0, NSFontWeightSemibold), [NSColor whiteColor], nil)];
+      [st drawAtPoint:NSMakePoint(MAX(120.0, b.size.width - 96.0), ry + 1) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), (pct >= 100) ? g1 : g2, nil)];
+
+      NSRect trackR = NSMakeRect(12, ry + 15, MAX(40.0, b.size.width - 24.0), 5.0);
+      [[NSColor colorWithSRGBRed:0.12 green:0.16 blue:0.26 alpha:1.0] setFill];
+      [[NSBezierPath bezierPathWithRoundedRect:trackR xRadius:2.5 yRadius:2.5] fill];
+
+      NSRect fillR = NSMakeRect(12, ry + 15, MAX(4.0, trackR.size.width * (pct / 100.0)), 5.0);
+      [(pct >= 100 ? g1 : g2) setFill];
+      [[NSBezierPath bezierPathWithRoundedRect:fillR xRadius:2.5 yRadius:2.5] fill];
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  for (NSUInteger i = 0; i < self.progresses.count; i++) {
+    int p = [self.progresses[i] intValue];
+    self.progresses[i] = @((p >= 100) ? 25 : MIN(100, p + 25));
+  }
+  window_play_sfx("ui_click");
+  [self setNeedsDisplay:YES];
+}
+@end
+
+void *window_add_file_upload_list_control(main__WindowInfo *info, const char *name, const char *title, const char **filenames, const int *progresses, int count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *fArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *pArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [fArr addObject:nsstring((filenames && filenames[i]) ? filenames[i] : "bundle.pkg")];
+    [pArr addObject:@(progresses ? progresses[i] : 65)];
+  }
+  int h = height > 80 ? height : 120;
+  __block SGFileUploadListView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGFileUploadListView alloc] initWithFrame:NSMakeRect(0, 0, 380, h)];
+    view.queueTitle = nsstring(title ?: "UPLOAD TRANSFER QUEUE");
+    view.filenames = fArr;
+    view.progresses = pArr;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:280].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_file_upload_progress(main__WindowInfo *info, const char *name, int file_index, int progress_pct) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGFileUploadListView class]]) {
+      SGFileUploadListView *ul = (SGFileUploadListView *)v;
+      if (file_index >= 0 && file_index < (int)ul.progresses.count) {
+        ul.progresses[file_index] = @(MIN(100, MAX(0, progress_pct)));
+        [ul setNeedsDisplay:YES];
+      }
+    }
+  });
+}
+
+int window_get_file_upload_count(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int cnt = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGFileUploadListView class]]) {
+      cnt = (int)[(SGFileUploadListView *)v filenames].count;
+    }
+  });
+  return cnt;
+}
+
+// ============================================================================
+// 51. 3D Coverflow & Multi-Card Hero Carousel (SGCarouselView)
+// ============================================================================
+@interface SGCarouselView : NSView
+@property (nonatomic, strong) NSMutableArray<NSString *> *titles;
+@property (nonatomic, strong) NSMutableArray<NSString *> *subtitles;
+@property (nonatomic, strong) NSMutableArray<NSString *> *badges;
+@property (nonatomic, assign) int activeIndex;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@property (nonatomic, copy) NSString *controlName;
+@property (nonatomic, assign) void *winPtr;
+@end
+
+@implementation SGCarouselView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_titles release];
+  [_subtitles release];
+  [_badges release];
+  [_controlName release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  int cnt = (int)self.titles.count;
+  if (cnt > 0) {
+    int cur = ((self.activeIndex % cnt) + cnt) % cnt;
+    // Left & Right Peek Cards
+    NSRect leftCard = NSMakeRect(16, 18, b.size.width * 0.26, b.size.height - 42);
+    NSRect rightCard = NSMakeRect(b.size.width * 0.74 - 16, 18, b.size.width * 0.26, b.size.height - 42);
+    [[NSColor colorWithSRGBRed:0.08 green:0.10 blue:0.18 alpha:0.75] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:leftCard xRadius:9.0 yRadius:9.0] fill];
+    [[NSBezierPath bezierPathWithRoundedRect:rightCard xRadius:9.0 yRadius:9.0] fill];
+
+    // Center Hero Card
+    NSRect heroR = NSMakeRect(b.size.width * 0.18, 10, b.size.width * 0.64, b.size.height - 32);
+    NSBezierPath *heroP = [NSBezierPath bezierPathWithRoundedRect:heroR xRadius:11.0 yRadius:11.0];
+    [[NSColor colorWithSRGBRed:0.07 green:0.13 blue:0.24 alpha:0.98] setFill];
+    [heroP fill];
+    [g1 setStroke];
+    heroP.lineWidth = 1.8;
+    [heroP stroke];
+
+    NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSString *rawBadge = (cur < (int)self.badges.count) ? self.badges[cur] : @"FEATURED";
+    NSString *badge = [rawBadge hasPrefix:@"#"] ? [NSString stringWithFormat:@"★ SLIDE %d/%d", cur + 1, cnt] : rawBadge;
+    NSString *title = self.titles[cur];
+    NSString *sub = (cur < (int)self.subtitles.count) ? self.subtitles[cur] : @"";
+
+    [badge drawInRect:NSMakeRect(heroR.origin.x + 14, heroR.origin.y + 10, heroR.size.width - 28, 15) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBlack), g1, pTrunc)];
+    [title drawInRect:NSMakeRect(heroR.origin.x + 14, heroR.origin.y + 28, heroR.size.width - 28, 18) withAttributes:sgTextAttrs(sgSysFont(12.0, NSFontWeightBold), [NSColor whiteColor], pTrunc)];
+    [sub drawInRect:NSMakeRect(heroR.origin.x + 14, heroR.origin.y + 48, heroR.size.width - 28, 34) withAttributes:sgTextAttrs(sgSysFont(10.0, NSFontWeightRegular), [NSColor lightGrayColor], nil)];
+
+    // Dots
+    CGFloat dotStart = NSMidX(b) - (cnt * 12.0) * 0.5;
+    for (int i = 0; i < cnt; i++) {
+      NSRect dr = NSMakeRect(dotStart + i * 12.0, b.size.height - 14.0, (i == cur) ? 8.0 : 5.0, 5.0);
+      [(i == cur ? g1 : g2) setFill];
+      [[NSBezierPath bezierPathWithOvalInRect:dr] fill];
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.45] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  if (self.titles.count == 0) return;
+  self.activeIndex = (self.activeIndex + 1) % (int)self.titles.count;
+  window_play_sfx("neon_hover");
+  [self setNeedsDisplay:YES];
+  if (self.winPtr && self.controlName) {
+    NSString *idxStr = [NSString stringWithFormat:@"%d", self.activeIndex];
+    vlang_dispatch_event(self.winPtr, [self.controlName UTF8String], "change", [idxStr UTF8String]);
+  }
+}
+@end
+
+void *window_add_carousel_control(main__WindowInfo *info, const char *name, const char **titles, const char **subtitles, const char **badges, int count, int active_index, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *tArr = [NSMutableArray array];
+  NSMutableArray<NSString *> *sArr = [NSMutableArray array];
+  NSMutableArray<NSString *> *bArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [tArr addObject:nsstring((titles && titles[i]) ? titles[i] : "Slide")];
+    [sArr addObject:nsstring((subtitles && subtitles[i]) ? subtitles[i] : "")];
+    [bArr addObject:nsstring((badges && badges[i]) ? badges[i] : "NEW")];
+  }
+  int h = height > 80 ? height : 120;
+  __block SGCarouselView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGCarouselView alloc] initWithFrame:NSMakeRect(0, 0, 440, h)];
+    view.titles = tArr;
+    view.subtitles = sArr;
+    view.badges = bArr;
+    view.activeIndex = MAX(0, active_index);
+    view.appDelegate = delegate;
+    view.controlName = key;
+    view.winPtr = delegate.win_ptr;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:320].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_carousel_index(main__WindowInfo *info, const char *name, int active_index) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGCarouselView class]]) {
+      SGCarouselView *cv = (SGCarouselView *)v;
+      if (cv.titles.count > 0) {
+        cv.activeIndex = ((active_index % (int)cv.titles.count) + (int)cv.titles.count) % (int)cv.titles.count;
+      }
+      [cv setNeedsDisplay:YES];
+    }
+  });
+}
+
+int window_get_carousel_index(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int idx = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGCarouselView class]]) {
+      idx = [(SGCarouselView *)v activeIndex];
+    }
+  });
+  return idx;
+}
+
+// ============================================================================
+// 52. Squarified Hierarchical Treemap Chart (SGTreemapChartView)
+// ============================================================================
+static NSColor *sgColorFromHex(NSString *hexStr) {
+  if (!hexStr || hexStr.length == 0) return [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSString *clean = [[hexStr stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] stringByReplacingOccurrencesOfString:@"#" withString:@""];
+  unsigned int rgb = 0;
+  [[NSScanner scannerWithString:clean] scanHexInt:&rgb];
+  if (clean.length == 6) {
+    return [NSColor colorWithSRGBRed:((rgb >> 16) & 0xFF) / 255.0
+                               green:((rgb >> 8) & 0xFF) / 255.0
+                                blue:(rgb & 0xFF) / 255.0
+                               alpha:1.0];
+  }
+  return [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+}
+
+@interface SGTreemapChartView : NSView
+@property (nonatomic, copy) NSString *chartTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *labels;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *values;
+@property (nonatomic, strong) NSMutableArray<NSString *> *hexColors;
+@property (nonatomic, assign) int selectedIndex;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGTreemapChartView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_chartTitle release];
+  [_labels release];
+  [_values release];
+  [_hexColors release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  [self.chartTitle drawAtPoint:NSMakePoint(12, 6) withAttributes:sgTextAttrs(sgMonoFont(9.5, NSFontWeightBold), g1, nil)];
+
+  int cnt = (int)MIN(self.labels.count, self.values.count);
+  double total = 0.0;
+  for (int i = 0; i < cnt; i++) total += MAX(0.1, [self.values[i] doubleValue]);
+  if (cnt > 0 && total > 0.0) {
+    NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSRect area = NSMakeRect(10, 25, MAX(20.0, b.size.width - 20), MAX(20.0, b.size.height - 33));
+    int numRows = (cnt > 3) ? 2 : 1;
+    int splitIdx = (numRows == 2) ? ((cnt + 1) / 2) : cnt;
+    for (int r = 0; r < numRows; r++) {
+      int startI = (r == 0) ? 0 : splitIdx;
+      int endI = (r == 0) ? splitIdx : cnt;
+      double rowTotal = 0.0;
+      for (int i = startI; i < endI; i++) rowTotal += MAX(0.1, [self.values[i] doubleValue]);
+      if (rowTotal <= 0.0) continue;
+      CGFloat rowY = area.origin.y + r * (area.size.height / numRows);
+      CGFloat rowH = area.size.height / numRows;
+      CGFloat curX = area.origin.x;
+      for (int i = startI; i < endI; i++) {
+        double val = MAX(0.1, [self.values[i] doubleValue]);
+        double rowShare = val / rowTotal;
+        double totalShare = val / total;
+        CGFloat w = (i == endI - 1) ? (NSMaxX(area) - curX) : MAX(48.0, area.size.width * rowShare);
+        NSRect tile = NSInsetRect(NSMakeRect(curX, rowY, MAX(24.0, w), rowH), 1.5, 1.5);
+        NSColor *tc = (i < (int)self.hexColors.count) ? sgColorFromHex(self.hexColors[i]) : g1;
+        [[tc colorWithAlphaComponent:(i == self.selectedIndex) ? 0.42 : 0.24] setFill];
+        NSBezierPath *tp = [NSBezierPath bezierPathWithRoundedRect:tile xRadius:6.0 yRadius:6.0];
+        [tp fill];
+        [tc setStroke];
+        tp.lineWidth = (i == self.selectedIndex) ? 2.0 : 1.1;
+        [tp stroke];
+
+        [self.labels[i] drawInRect:NSMakeRect(tile.origin.x + 6, tile.origin.y + 4, MAX(16.0, tile.size.width - 12), 16)
+                    withAttributes:sgTextAttrs(sgSysFont(9.5, NSFontWeightBold), [NSColor whiteColor], pTrunc)];
+        NSString *pctStr = [NSString stringWithFormat:@"%.0f%%", totalShare * 100.0];
+        [pctStr drawAtPoint:NSMakePoint(tile.origin.x + 6, NSMaxY(tile) - 16)
+             withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), tc, nil)];
+        curX += w;
+      }
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  if (self.labels.count > 0) {
+    self.selectedIndex = (self.selectedIndex + 1) % (int)self.labels.count;
+    window_play_sfx("ui_click");
+    [self setNeedsDisplay:YES];
+  }
+}
+@end
+
+void *window_add_treemap_chart_control(main__WindowInfo *info, const char *name, const char *title, const char **labels, const double *values, const char **hex_colors, int count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *lArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *vArr = [NSMutableArray array];
+  NSMutableArray<NSString *> *cArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [lArr addObject:nsstring((labels && labels[i]) ? labels[i] : "Block")];
+    [vArr addObject:@(values ? values[i] : 25.0)];
+    [cArr addObject:nsstring((hex_colors && hex_colors[i]) ? hex_colors[i] : "#00F5D4")];
+  }
+  int h = height > 80 ? height : 145;
+  __block SGTreemapChartView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGTreemapChartView alloc] initWithFrame:NSMakeRect(0, 0, 420, h)];
+    view.chartTitle = nsstring(title ?: "TREEMAP ALLOCATION");
+    view.labels = lArr;
+    view.values = vArr;
+    view.hexColors = cArr;
+    view.selectedIndex = 0;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:300].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_treemap_chart_data(main__WindowInfo *info, const char *name, const char **labels, const double *values, int count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *lArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *vArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [lArr addObject:nsstring((labels && labels[i]) ? labels[i] : "Block")];
+    [vArr addObject:@(values ? values[i] : 25.0)];
+  }
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGTreemapChartView class]]) {
+      SGTreemapChartView *tm = (SGTreemapChartView *)v;
+      tm.labels = lArr;
+      tm.values = vArr;
+      [tm setNeedsDisplay:YES];
+    }
+  });
+}
+
+int window_get_treemap_selected(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int idx = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGTreemapChartView class]]) {
+      idx = [(SGTreemapChartView *)v selectedIndex];
+    }
+  });
+  return idx;
+}
+
+// ============================================================================
+// 53. Statistical Box-and-Whisker & Percentile Distribution Chart (SGBoxPlotChartView)
+// ============================================================================
+@interface SGBoxPlotChartView : NSView
+@property (nonatomic, copy) NSString *chartTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *categories;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *mins;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *q1s;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *medians;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *q3s;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *maxs;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGBoxPlotChartView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_chartTitle release];
+  [_categories release];
+  [_mins release];
+  [_q1s release];
+  [_medians release];
+  [_q3s release];
+  [_maxs release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  [self.chartTitle drawAtPoint:NSMakePoint(12, 6) withAttributes:sgTextAttrs(sgMonoFont(9.5, NSFontWeightBold), g1, nil)];
+
+  int cnt = (int)MIN(self.categories.count, self.medians.count);
+  if (cnt > 0) {
+    double globalMin = 1e9, globalMax = -1e9;
+    for (int i = 0; i < cnt; i++) {
+      double mn = (i < (int)self.mins.count) ? [self.mins[i] doubleValue] : 0.0;
+      double mx = (i < (int)self.maxs.count) ? [self.maxs[i] doubleValue] : 100.0;
+      if (mn < globalMin) globalMin = mn;
+      if (mx > globalMax) globalMax = mx;
+    }
+    double span = MAX(1.0, globalMax - globalMin);
+    CGFloat topY = 26.0, botY = b.size.height - 22.0;
+    CGFloat plotH = MAX(20.0, botY - topY);
+    CGFloat colW = (b.size.width - 24.0) / cnt;
+
+    for (int i = 0; i < cnt; i++) {
+      CGFloat cx = 12.0 + (i + 0.5) * colW;
+      double mn = [self.mins[i] doubleValue], q1 = [self.q1s[i] doubleValue];
+      double md = [self.medians[i] doubleValue], q3 = [self.q3s[i] doubleValue], mx = [self.maxs[i] doubleValue];
+      CGFloat yMin = botY - ((mn - globalMin) / span) * plotH;
+      CGFloat yQ1  = botY - ((q1 - globalMin) / span) * plotH;
+      CGFloat yMed = botY - ((md - globalMin) / span) * plotH;
+      CGFloat yQ3  = botY - ((q3 - globalMin) / span) * plotH;
+      CGFloat yMax = botY - ((mx - globalMin) / span) * plotH;
+
+      NSColor *cc = (i % 2 == 0) ? g1 : g2;
+      [cc setStroke];
+      NSBezierPath *whisk = [NSBezierPath bezierPath];
+      [whisk moveToPoint:NSMakePoint(cx, yMax)];
+      [whisk lineToPoint:NSMakePoint(cx, yMin)];
+      [whisk moveToPoint:NSMakePoint(cx - 8, yMax)];
+      [whisk lineToPoint:NSMakePoint(cx + 8, yMax)];
+      [whisk moveToPoint:NSMakePoint(cx - 8, yMin)];
+      [whisk lineToPoint:NSMakePoint(cx + 8, yMin)];
+      whisk.lineWidth = 1.4;
+      [whisk stroke];
+
+      NSRect boxR = NSMakeRect(cx - 16, MIN(yQ1, yQ3), 32, MAX(4.0, fabs(yQ1 - yQ3)));
+      [[cc colorWithAlphaComponent:0.28] setFill];
+      NSBezierPath *bp = [NSBezierPath bezierPathWithRoundedRect:boxR xRadius:4.0 yRadius:4.0];
+      [bp fill];
+      [bp stroke];
+
+      [[NSColor whiteColor] setStroke];
+      NSBezierPath *medLine = [NSBezierPath bezierPath];
+      [medLine moveToPoint:NSMakePoint(cx - 16, yMed)];
+      [medLine lineToPoint:NSMakePoint(cx + 16, yMed)];
+      medLine.lineWidth = 2.0;
+      [medLine stroke];
+
+      NSMutableParagraphStyle *pCenter = [[[NSMutableParagraphStyle alloc] init] autorelease];
+      pCenter.alignment = NSTextAlignmentCenter;
+      [self.categories[i] drawInRect:NSMakeRect(cx - colW * 0.45, botY + 3, colW * 0.9, 15)
+                      withAttributes:sgTextAttrs(sgMonoFont(8.5, NSFontWeightBold), [NSColor whiteColor], pCenter)];
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+@end
+
+void *window_add_box_plot_chart_control(main__WindowInfo *info, const char *name, const char *title, const char **categories, const double *mins, const double *q1s, const double *medians, const double *q3s, const double *maxs, int count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *cArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *mnArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *q1Arr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *mdArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *q3Arr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *mxArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [cArr addObject:nsstring((categories && categories[i]) ? categories[i] : "Group")];
+    [mnArr addObject:@(mins ? mins[i] : 10.0)];
+    [q1Arr addObject:@(q1s ? q1s[i] : 25.0)];
+    [mdArr addObject:@(medians ? medians[i] : 50.0)];
+    [q3Arr addObject:@(q3s ? q3s[i] : 75.0)];
+    [mxArr addObject:@(maxs ? maxs[i] : 95.0)];
+  }
+  int h = height > 80 ? height : 145;
+  __block SGBoxPlotChartView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGBoxPlotChartView alloc] initWithFrame:NSMakeRect(0, 0, 400, h)];
+    view.chartTitle = nsstring(title ?: "STATISTICAL BOX & WHISKER PLOT");
+    view.categories = cArr;
+    view.mins = mnArr;
+    view.q1s = q1Arr;
+    view.medians = mdArr;
+    view.q3s = q3Arr;
+    view.maxs = mxArr;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:280].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_box_plot_medians(main__WindowInfo *info, const char *name, const double *medians, int count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSNumber *> *mdArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) [mdArr addObject:@(medians ? medians[i] : 50.0)];
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGBoxPlotChartView class]]) {
+      SGBoxPlotChartView *bp = (SGBoxPlotChartView *)v;
+      bp.medians = mdArr;
+      [bp setNeedsDisplay:YES];
+    }
+  });
+}
+
+// ============================================================================
+// 54. 2x2 Strategic Quadrant & Bubble Matrix Chart (SGQuadrantChartView)
+// ============================================================================
+@interface SGQuadrantChartView : NSView
+@property (nonatomic, copy) NSString *chartTitle;
+@property (nonatomic, copy) NSString *xLabel;
+@property (nonatomic, copy) NSString *yLabel;
+@property (nonatomic, strong) NSMutableArray<NSString *> *itemLabels;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *xVals;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *yVals;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGQuadrantChartView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_chartTitle release];
+  [_xLabel release];
+  [_yLabel release];
+  [_itemLabels release];
+  [_xVals release];
+  [_yVals release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  [self.chartTitle drawAtPoint:NSMakePoint(12, 6) withAttributes:sgTextAttrs(sgMonoFont(9.5, NSFontWeightBold), g1, nil)];
+
+  NSRect plot = NSMakeRect(14, 24, MAX(30.0, b.size.width - 28), MAX(30.0, b.size.height - 36));
+  [[[NSColor whiteColor] colorWithAlphaComponent:0.14] setStroke];
+  [[NSBezierPath bezierPathWithRect:plot] stroke];
+  NSBezierPath *mid = [NSBezierPath bezierPath];
+  [mid moveToPoint:NSMakePoint(NSMidX(plot), plot.origin.y)];
+  [mid lineToPoint:NSMakePoint(NSMidX(plot), NSMaxY(plot))];
+  [mid moveToPoint:NSMakePoint(plot.origin.x, NSMidY(plot))];
+  [mid lineToPoint:NSMakePoint(NSMaxX(plot), NSMidY(plot))];
+  [mid stroke];
+
+  [@"CHALLENGERS" drawAtPoint:NSMakePoint(plot.origin.x + 6, plot.origin.y + 4) withAttributes:sgTextAttrs(sgMonoFont(8.0, NSFontWeightBold), [NSColor grayColor], nil)];
+  [@"LEADERS ★" drawAtPoint:NSMakePoint(NSMidX(plot) + 6, plot.origin.y + 4) withAttributes:sgTextAttrs(sgMonoFont(8.0, NSFontWeightBold), g1, nil)];
+
+  int cnt = (int)MIN(self.itemLabels.count, MIN(self.xVals.count, self.yVals.count));
+  for (int i = 0; i < cnt; i++) {
+    double xv = MIN(100.0, MAX(0.0, [self.xVals[i] doubleValue]));
+    double yv = MIN(100.0, MAX(0.0, [self.yVals[i] doubleValue]));
+    CGFloat px = plot.origin.x + (xv / 100.0) * plot.size.width;
+    CGFloat py = NSMaxY(plot) - (yv / 100.0) * plot.size.height;
+    NSColor *bc = (i % 2 == 0) ? g1 : g2;
+    [[bc colorWithAlphaComponent:0.35] setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(px - 8, py - 8, 16, 16)] fill];
+    [bc setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(px - 3.5, py - 3.5, 7, 7)] fill];
+    if (xv > 80.0) {
+      NSMutableParagraphStyle *pRight = [[[NSMutableParagraphStyle alloc] init] autorelease];
+      pRight.alignment = NSTextAlignmentRight;
+      pRight.lineBreakMode = NSLineBreakByTruncatingTail;
+      [self.itemLabels[i] drawInRect:NSMakeRect(MAX(plot.origin.x + 4, px - 94), py - 7, 86, 15)
+                      withAttributes:sgTextAttrs(sgSysFont(9.0, NSFontWeightBold), [NSColor whiteColor], pRight)];
+    } else {
+      [self.itemLabels[i] drawAtPoint:NSMakePoint(px + 6, py - 6) withAttributes:sgTextAttrs(sgSysFont(9.0, NSFontWeightBold), [NSColor whiteColor], nil)];
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+@end
+
+void *window_add_quadrant_chart_control(main__WindowInfo *info, const char *name, const char *title, const char *x_label, const char *y_label, const char **labels, const double *x_vals, const double *y_vals, int count, int size) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *lArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *xArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *yArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [lArr addObject:nsstring((labels && labels[i]) ? labels[i] : "Node")];
+    [xArr addObject:@(x_vals ? x_vals[i] : 75.0)];
+    [yArr addObject:@(y_vals ? y_vals[i] : 80.0)];
+  }
+  int sz = size > 100 ? size : 155;
+  __block SGQuadrantChartView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGQuadrantChartView alloc] initWithFrame:NSMakeRect(0, 0, 340, sz)];
+    view.chartTitle = nsstring(title ?: "2x2 MAGIC QUADRANT MATRIX");
+    view.xLabel = nsstring(x_label ?: "Completeness of Vision");
+    view.yLabel = nsstring(y_label ?: "Ability to Execute");
+    view.itemLabels = lArr;
+    view.xVals = xArr;
+    view.yVals = yArr;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:260].active = YES;
+    [view.heightAnchor constraintEqualToConstant:sz].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_quadrant_chart_points(main__WindowInfo *info, const char *name, const double *x_vals, const double *y_vals, int count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSNumber *> *xArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *yArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [xArr addObject:@(x_vals ? x_vals[i] : 50.0)];
+    [yArr addObject:@(y_vals ? y_vals[i] : 50.0)];
+  }
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGQuadrantChartView class]]) {
+      SGQuadrantChartView *qc = (SGQuadrantChartView *)v;
+      qc.xVals = xArr;
+      qc.yVals = yArr;
+      [qc setNeedsDisplay:YES];
+    }
+  });
+}
+
+// ============================================================================
+// 55. Interactive CPU & Memory Stack Profiler Flame Graph (SGFlameGraphView)
+// ============================================================================
+@interface SGFlameGraphView : NSView
+@property (nonatomic, copy) NSString *graphTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *frames;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *widthsPct;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *depths;
+@property (nonatomic, assign) int selectedFrame;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGFlameGraphView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_graphTitle release];
+  [_frames release];
+  [_widthsPct release];
+  [_depths release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.05 blue:0.10 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  [self.graphTitle drawAtPoint:NSMakePoint(12, 6) withAttributes:sgTextAttrs(sgMonoFont(9.5, NSFontWeightBold), g1, nil)];
+
+  int cnt = (int)MIN(self.frames.count, MIN(self.widthsPct.count, self.depths.count));
+  CGFloat barH = 20.0;
+  CGFloat availW = MAX(40.0, b.size.width - 24.0);
+  NSMutableDictionary<NSNumber *, NSNumber *> *depthX = [NSMutableDictionary dictionary];
+
+  for (int i = 0; i < cnt; i++) {
+    int d = MAX(0, MIN(5, [self.depths[i] intValue]));
+    double wp = MAX(8.0, MIN(100.0, [self.widthsPct[i] doubleValue]));
+    CGFloat curX = [depthX[@(d)] doubleValue];
+    if (curX <= 0.0) curX = 12.0;
+    CGFloat w = MAX(32.0, availW * (wp / 100.0));
+    if (curX + w > b.size.width - 12.0) w = MAX(24.0, b.size.width - 12.0 - curX);
+    CGFloat y = b.size.height - 26.0 - d * (barH + 3.0);
+    if (y < 24.0) continue;
+
+    NSRect fr = NSMakeRect(curX, y, w - 2.0, barH);
+    NSColor *fc = [NSColor colorWithHue:(0.03 + (i * 0.045)) saturation:0.85 brightness:(i == self.selectedFrame ? 1.0 : 0.85) alpha:0.92];
+    [fc setFill];
+    NSBezierPath *fp = [NSBezierPath bezierPathWithRoundedRect:fr xRadius:4.0 yRadius:4.0];
+    [fp fill];
+    if (i == self.selectedFrame) {
+      [[NSColor whiteColor] setStroke];
+      fp.lineWidth = 1.6;
+      [fp stroke];
+    }
+    NSMutableParagraphStyle *pClip = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    pClip.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSString *rawFrame = self.frames[i] ?: @"fn";
+    NSString *lbl = ([rawFrame rangeOfString:@"%"].location != NSNotFound)
+                        ? rawFrame
+                        : [NSString stringWithFormat:@"%@ (%.0f%%)", rawFrame, wp];
+    [NSGraphicsContext saveGraphicsState];
+    NSRectClip(NSInsetRect(fr, 2, 1));
+    [lbl drawInRect:NSInsetRect(fr, 5, 3) withAttributes:sgTextAttrs(sgMonoFont(8.4, NSFontWeightBold), [NSColor blackColor], pClip)];
+    [NSGraphicsContext restoreGraphicsState];
+    depthX[@(d)] = @(curX + w);
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  if (self.frames.count > 0) {
+    self.selectedFrame = (self.selectedFrame + 1) % (int)self.frames.count;
+    window_play_sfx("cyber_click");
+    [self setNeedsDisplay:YES];
+  }
+}
+@end
+
+void *window_add_flame_graph_control(main__WindowInfo *info, const char *name, const char *title, const char **frames, const double *widths_pct, const int *depths, int count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *fArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *wArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *dArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [fArr addObject:nsstring((frames && frames[i]) ? frames[i] : "fn_main")];
+    [wArr addObject:@(widths_pct ? widths_pct[i] : 50.0)];
+    [dArr addObject:@(depths ? depths[i] : 0)];
+  }
+  int h = height > 85 ? height : 135;
+  __block SGFlameGraphView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGFlameGraphView alloc] initWithFrame:NSMakeRect(0, 0, 460, h)];
+    view.graphTitle = nsstring(title ?: "🔥 CPU CALL-STACK FLAME GRAPH PROFILER");
+    view.frames = fArr;
+    view.widthsPct = wArr;
+    view.depths = dArr;
+    view.selectedFrame = 0;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:320].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_flame_graph_selected(main__WindowInfo *info, const char *name, int index) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGFlameGraphView class]]) {
+      SGFlameGraphView *fg = (SGFlameGraphView *)v;
+      fg.selectedFrame = MAX(0, index);
+      [fg setNeedsDisplay:YES];
+    }
+  });
+}
+
+int window_get_flame_graph_selected(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int idx = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGFlameGraphView class]]) {
+      idx = [(SGFlameGraphView *)v selectedFrame];
+    }
+  });
+  return idx;
+}
+
+// ============================================================================
+// 56. Multi-Track Video NLE & Keyframe Animation Timeline (SGVideoTimelineView)
+// ============================================================================
+@interface SGVideoTimelineView : NSView
+@property (nonatomic, copy) NSString *timelineTitle;
+@property (nonatomic, assign) double durationSec;
+@property (nonatomic, assign) double playheadSec;
+@property (nonatomic, strong) NSMutableArray<NSString *> *tracks;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@property (nonatomic, copy) NSString *controlName;
+@property (nonatomic, assign) void *winPtr;
+@end
+
+@implementation SGVideoTimelineView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_timelineTitle release];
+  [_tracks release];
+  [_controlName release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.03 green:0.05 blue:0.10 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  int mins = (int)(self.playheadSec / 60.0);
+  int secs = (int)fmod(self.playheadSec, 60.0);
+  int frms = (int)(fmod(self.playheadSec, 1.0) * 60.0);
+  NSString *hdr = [NSString stringWithFormat:@"🎬 %@   |   TC %02d:%02d:%02d   |   60 FPS NLE TIMELINE", self.timelineTitle ?: @"STUDIO NLE", mins, secs, frms];
+  [hdr drawInRect:NSMakeRect(12, 6, MAX(40.0, b.size.width - 24.0), 15) withAttributes:sgTextAttrs(sgMonoFont(9.0, NSFontWeightBold), g1, pTrunc)];
+
+  CGFloat leftX = MIN(132.0, MAX(88.0, b.size.width * 0.30));
+  CGFloat trackW = MAX(40.0, b.size.width - leftX - 14.0);
+  int tCnt = (int)self.tracks.count;
+  if (tCnt > 0) {
+    CGFloat topY = 26.0;
+    CGFloat rowH = MAX(18.0, (b.size.height - topY - 8.0) / tCnt);
+    for (int i = 0; i < tCnt; i++) {
+      CGFloat ry = topY + i * rowH;
+      [self.tracks[i] drawInRect:NSMakeRect(10, ry + 2, leftX - 14.0, 15) withAttributes:sgTextAttrs(sgMonoFont(8.5, NSFontWeightBold), [NSColor whiteColor], pTrunc)];
+      NSRect trR = NSMakeRect(leftX, ry + 2, trackW, rowH - 5.0);
+      [[NSColor colorWithSRGBRed:0.08 green:0.11 blue:0.19 alpha:0.9] setFill];
+      [[NSBezierPath bezierPathWithRoundedRect:trR xRadius:4.0 yRadius:4.0] fill];
+
+      // Clip block + diamond keyframes
+      NSColor *cc = (i % 2 == 0) ? g1 : g2;
+      NSRect clipR = NSMakeRect(leftX + (i * 18.0), ry + 3, MAX(30.0, trackW * (0.78 - i * 0.12)), rowH - 7.0);
+      [[cc colorWithAlphaComponent:0.32] setFill];
+      NSBezierPath *cp = [NSBezierPath bezierPathWithRoundedRect:clipR xRadius:4.0 yRadius:4.0];
+      [cp fill];
+      [cc setStroke];
+      [cp stroke];
+    }
+  }
+
+  // Red/Cyan Scrubber Playhead Line
+  double dur = MAX(1.0, self.durationSec);
+  double ratio = MIN(1.0, MAX(0.0, self.playheadSec / dur));
+  CGFloat px = leftX + ratio * trackW;
+  [[NSColor colorWithSRGBRed:1.0 green:0.22 blue:0.44 alpha:1.0] setStroke];
+  NSBezierPath *ph = [NSBezierPath bezierPath];
+  [ph moveToPoint:NSMakePoint(px, 22)];
+  [ph lineToPoint:NSMakePoint(px, b.size.height - 6)];
+  ph.lineWidth = 2.0;
+  [ph stroke];
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)scrubWithEvent:(NSEvent *)event {
+  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+  CGFloat leftX = MIN(132.0, MAX(88.0, self.bounds.size.width * 0.30));
+  CGFloat trackW = MAX(40.0, self.bounds.size.width - leftX - 14.0);
+  double ratio = MIN(1.0, MAX(0.0, (pt.x - leftX) / trackW));
+  self.playheadSec = ratio * MAX(1.0, self.durationSec);
+  [self setNeedsDisplay:YES];
+  if (self.winPtr && self.controlName) {
+    NSString *vStr = [NSString stringWithFormat:@"%.2f", self.playheadSec];
+    vlang_dispatch_event(self.winPtr, [self.controlName UTF8String], "change", [vStr UTF8String]);
+  }
+}
+- (void)mouseDown:(NSEvent *)event {
+  window_play_sfx("ui_click");
+  [self scrubWithEvent:event];
+}
+- (void)mouseDragged:(NSEvent *)event {
+  [self scrubWithEvent:event];
+}
+@end
+
+void *window_add_video_timeline_control(main__WindowInfo *info, const char *name, const char *title, double duration_sec, double playhead_sec, const char **tracks, int track_count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *tArr = [NSMutableArray array];
+  for (int i = 0; i < track_count; i++) {
+    [tArr addObject:nsstring((tracks && tracks[i]) ? tracks[i] : "V1 Track")];
+  }
+  int h = height > 80 ? height : 130;
+  __block SGVideoTimelineView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGVideoTimelineView alloc] initWithFrame:NSMakeRect(0, 0, 520, h)];
+    view.timelineTitle = nsstring(title ?: "NLE KEYFRAME TIMELINE");
+    view.durationSec = duration_sec > 1.0 ? duration_sec : 60.0;
+    view.playheadSec = playhead_sec >= 0.0 ? playhead_sec : 18.5;
+    view.tracks = tArr;
+    view.appDelegate = delegate;
+    view.controlName = key;
+    view.winPtr = delegate.win_ptr;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:340].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_video_timeline_playhead(main__WindowInfo *info, const char *name, double playhead_sec) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGVideoTimelineView class]]) {
+      SGVideoTimelineView *vt = (SGVideoTimelineView *)v;
+      vt.playheadSec = MAX(0.0, MIN(vt.durationSec, playhead_sec));
+      [vt setNeedsDisplay:YES];
+    }
+  });
+}
+
+double window_get_video_timeline_playhead(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0.0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block double res = 0.0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGVideoTimelineView class]]) {
+      res = [(SGVideoTimelineView *)v playheadSec];
+    }
+  });
+  return res;
+}
+
+// ============================================================================
+// 57. Interactive Cubic Bézier Easing & RGB Grading Curve Editor (SGCurveEditorView)
+// ============================================================================
+@interface SGCurveEditorView : NSView
+@property (nonatomic, copy) NSString *curveTitle;
+@property (nonatomic, assign) double p1x;
+@property (nonatomic, assign) double p1y;
+@property (nonatomic, assign) double p2x;
+@property (nonatomic, assign) double p2y;
+@property (nonatomic, assign) double phase;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@property (nonatomic, copy) NSString *controlName;
+@property (nonatomic, assign) void *winPtr;
+@end
+
+@implementation SGCurveEditorView
+- (void)dealloc {
+  [_curveTitle release];
+  [_controlName release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:1.0 green:0.16 blue:0.52 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  NSRect plot = NSMakeRect(14, 18, MAX(30.0, b.size.width - 28), MAX(30.0, b.size.height - 40));
+  [[[NSColor whiteColor] colorWithAlphaComponent:0.12] setStroke];
+  [[NSBezierPath bezierPathWithRect:plot] stroke];
+
+  NSPoint p0 = plot.origin;
+  NSPoint p3 = NSMakePoint(NSMaxX(plot), NSMaxY(plot));
+  NSPoint cp1 = NSMakePoint(plot.origin.x + self.p1x * plot.size.width, plot.origin.y + self.p1y * plot.size.height);
+  NSPoint cp2 = NSMakePoint(plot.origin.x + self.p2x * plot.size.width, plot.origin.y + self.p2y * plot.size.height);
+
+  // Tangent handles
+  [[g2 colorWithAlphaComponent:0.65] setStroke];
+  NSBezierPath *tanPath = [NSBezierPath bezierPath];
+  [tanPath moveToPoint:p0]; [tanPath lineToPoint:cp1];
+  [tanPath moveToPoint:p3]; [tanPath lineToPoint:cp2];
+  [tanPath stroke];
+
+  // Cubic Bézier Curve
+  [g1 setStroke];
+  NSBezierPath *curve = [NSBezierPath bezierPath];
+  [curve moveToPoint:p0];
+  [curve curveToPoint:p3 controlPoint1:cp1 controlPoint2:cp2];
+  curve.lineWidth = 2.4;
+  [curve stroke];
+
+  // Control Points
+  [g2 setFill];
+  [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(cp1.x - 5, cp1.y - 5, 10, 10)] fill];
+  [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(cp2.x - 5, cp2.y - 5, 10, 10)] fill];
+
+  // Animated travelling orb along spline
+  double t = fmod(fabs(self.phase), 1.0);
+  double u = 1.0 - t;
+  CGFloat ox = u*u*u*p0.x + 3*u*u*t*cp1.x + 3*u*t*t*cp2.x + t*t*t*p3.x;
+  CGFloat oy = u*u*u*p0.y + 3*u*u*t*cp1.y + 3*u*t*t*cp2.y + t*t*t*p3.y;
+  [[NSColor whiteColor] setFill];
+  [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(ox - 4, oy - 4, 8, 8)] fill];
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSString *hdr = [NSString stringWithFormat:@"〰️ %@ (%.2f, %.2f, %.2f, %.2f)", self.curveTitle ?: @"BEZIER", self.p1x, self.p1y, self.p2x, self.p2y];
+  [hdr drawInRect:NSMakeRect(10, b.size.height - 17, MAX(40.0, b.size.width - 20.0), 15) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), g1, pTrunc)];
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+  NSRect plot = NSMakeRect(14, 18, MAX(30.0, self.bounds.size.width - 28), MAX(30.0, self.bounds.size.height - 40));
+  double nx = MIN(1.0, MAX(0.0, (pt.x - plot.origin.x) / plot.size.width));
+  double ny = MIN(1.0, MAX(0.0, (pt.y - plot.origin.y) / plot.size.height));
+  if (nx < 0.5) {
+    self.p1x = nx; self.p1y = ny;
+  } else {
+    self.p2x = nx; self.p2y = ny;
+  }
+  window_play_sfx("neon_hover");
+  [self setNeedsDisplay:YES];
+  if (self.winPtr && self.controlName) {
+    NSString *css = [NSString stringWithFormat:@"cubic-bezier(%.2f, %.2f, %.2f, %.2f)", self.p1x, self.p1y, self.p2x, self.p2y];
+    vlang_dispatch_event(self.winPtr, [self.controlName UTF8String], "change", [css UTF8String]);
+  }
+}
+- (void)mouseDragged:(NSEvent *)event {
+  [self mouseDown:event];
+}
+@end
+
+void *window_add_curve_editor_control(main__WindowInfo *info, const char *name, const char *title, double p1x, double p1y, double p2x, double p2y, int size) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  int sz = size > 100 ? size : 155;
+  __block SGCurveEditorView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGCurveEditorView alloc] initWithFrame:NSMakeRect(0, 0, 280, sz)];
+    view.curveTitle = nsstring(title ?: "CUBIC BEZIER");
+    view.p1x = p1x; view.p1y = p1y; view.p2x = p2x; view.p2y = p2y;
+    view.appDelegate = delegate;
+    view.controlName = key;
+    view.winPtr = delegate.win_ptr;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:220].active = YES;
+    [view.heightAnchor constraintEqualToConstant:sz].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_curve_editor_points(main__WindowInfo *info, const char *name, double p1x, double p1y, double p2x, double p2y) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGCurveEditorView class]]) {
+      SGCurveEditorView *ce = (SGCurveEditorView *)v;
+      ce.p1x = p1x; ce.p1y = p1y; ce.p2x = p2x; ce.p2y = p2y;
+      [ce setNeedsDisplay:YES];
+    }
+  });
+}
+
+const char *window_get_curve_editor_css(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return strdup("");
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block NSString *res = @"";
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGCurveEditorView class]]) {
+      SGCurveEditorView *ce = (SGCurveEditorView *)v;
+      res = [NSString stringWithFormat:@"cubic-bezier(%.2f, %.2f, %.2f, %.2f)", ce.p1x, ce.p1y, ce.p2x, ce.p2y];
+    }
+  });
+  return strdup([res UTF8String]);
+}
+
+// ============================================================================
+// 58. Pro Audio DAW Multi-Channel Mixing Console & Motorized Faders (SGMixerChannelStripView)
+// ============================================================================
+@interface SGMixerChannelStripView : NSView
+@property (nonatomic, copy) NSString *mixerTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *channels;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *levels;
+@property (nonatomic, assign) double phase;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGMixerChannelStripView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_mixerTitle release];
+  [_channels release];
+  [_levels release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.03 green:0.05 blue:0.10 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  [self.mixerTitle drawAtPoint:NSMakePoint(12, 6) withAttributes:sgTextAttrs(sgMonoFont(9.2, NSFontWeightBold), g1, nil)];
+
+  int cnt = (int)MIN(self.channels.count, self.levels.count);
+  if (cnt > 0) {
+    CGFloat colW = (b.size.width - 20.0) / cnt;
+    CGFloat topY = 26.0, botY = b.size.height - 22.0;
+    CGFloat trackH = MAX(24.0, botY - topY);
+    NSMutableParagraphStyle *pCenter = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    pCenter.alignment = NSTextAlignmentCenter;
+
+    for (int i = 0; i < cnt; i++) {
+      CGFloat cx = 10.0 + (i + 0.5) * colW;
+      double lvl = MIN(100.0, MAX(0.0, [self.levels[i] doubleValue]));
+      double meterJitter = MIN(100.0, MAX(5.0, lvl + 8.0 * sin(self.phase * 3.0 + i * 1.4)));
+
+      // Fader Track & Peak Meter Bar
+      NSRect meterBg = NSMakeRect(cx - 10, topY, 6, trackH);
+      [[NSColor colorWithSRGBRed:0.08 green:0.12 blue:0.20 alpha:1.0] setFill];
+      NSRectFill(meterBg);
+      CGFloat mFillH = trackH * (meterJitter / 100.0);
+      [(meterJitter > 85.0 ? g2 : g1) setFill];
+      NSRectFill(NSMakeRect(cx - 10, botY - mFillH, 6, mFillH));
+
+      // Motorized Fader Groove & Cap
+      [[[NSColor whiteColor] colorWithAlphaComponent:0.25] setStroke];
+      NSBezierPath *groove = [NSBezierPath bezierPath];
+      [groove moveToPoint:NSMakePoint(cx + 6, topY)];
+      [groove lineToPoint:NSMakePoint(cx + 6, botY)];
+      groove.lineWidth = 2.0;
+      [groove stroke];
+
+      CGFloat capY = botY - (lvl / 100.0) * trackH;
+      NSRect capR = NSMakeRect(cx - 2, capY - 5, 16, 10);
+      [[NSColor whiteColor] setFill];
+      [[NSBezierPath bezierPathWithRoundedRect:capR xRadius:2.5 yRadius:2.5] fill];
+
+      [self.channels[i] drawInRect:NSMakeRect(cx - colW * 0.48, botY + 3, colW * 0.96, 15)
+                    withAttributes:sgTextAttrs(sgMonoFont(8.5, NSFontWeightBold), [NSColor whiteColor], pCenter)];
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  int cnt = (int)self.levels.count;
+  if (cnt <= 0) return;
+  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+  CGFloat colW = (self.bounds.size.width - 20.0) / cnt;
+  int idx = MAX(0, MIN(cnt - 1, (int)((pt.x - 10.0) / colW)));
+  CGFloat topY = 26.0, botY = self.bounds.size.height - 22.0;
+  double pct = (1.0 - (pt.y - topY) / MAX(20.0, botY - topY)) * 100.0;
+  self.levels[idx] = @(MIN(100.0, MAX(0.0, pct)));
+  window_play_sfx("ui_click");
+  [self setNeedsDisplay:YES];
+}
+- (void)mouseDragged:(NSEvent *)event {
+  [self mouseDown:event];
+}
+@end
+
+void *window_add_mixer_channel_strip_control(main__WindowInfo *info, const char *name, const char *title, const char **channels, const double *levels, int count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *cArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *lArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [cArr addObject:nsstring((channels && channels[i]) ? channels[i] : "CH")];
+    [lArr addObject:@(levels ? levels[i] : 75.0)];
+  }
+  int h = height > 90 ? height : 145;
+  __block SGMixerChannelStripView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGMixerChannelStripView alloc] initWithFrame:NSMakeRect(0, 0, 380, h)];
+    view.mixerTitle = nsstring(title ?: "🎚️ DAW MOTORIZED MIXING CONSOLE");
+    view.channels = cArr;
+    view.levels = lArr;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:280].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_mixer_channel_levels(main__WindowInfo *info, const char *name, const double *levels, int count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSNumber *> *lArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) [lArr addObject:@(levels ? levels[i] : 75.0)];
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGMixerChannelStripView class]]) {
+      SGMixerChannelStripView *mx = (SGMixerChannelStripView *)v;
+      mx.levels = lArr;
+      [mx setNeedsDisplay:YES];
+    }
+  });
+}
+
+double window_get_mixer_channel_level(main__WindowInfo *info, const char *name, int channel_idx) {
+  if (!info || !info->app_delegate) return 0.0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block double res = 0.0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGMixerChannelStripView class]]) {
+      SGMixerChannelStripView *mx = (SGMixerChannelStripView *)v;
+      if (channel_idx >= 0 && channel_idx < (int)mx.levels.count) {
+        res = [mx.levels[channel_idx] doubleValue];
+      }
+    }
+  });
+  return res;
+}
+
+// ============================================================================
+// 59. Real-Time Scrolling FFT Waterfall Spectrogram & RTA Analyzer (SGSpectrogramView)
+// ============================================================================
+@interface SGSpectrogramView : NSView
+@property (nonatomic, copy) NSString *specTitle;
+@property (nonatomic, copy) NSString *palette;
+@property (nonatomic, assign) double peakFreqHz;
+@property (nonatomic, assign) double phase;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGSpectrogramView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_specTitle release];
+  [_palette release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.02 green:0.04 blue:0.09 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSString *hdr = [NSString stringWithFormat:@"🌈 %@ • PEAK %.0f Hz • FFT RTA", self.specTitle ?: @"FFT SPECTROGRAM", self.peakFreqHz];
+  [hdr drawInRect:NSMakeRect(12, 6, MAX(40.0, b.size.width - 24.0), 15) withAttributes:sgTextAttrs(sgMonoFont(9.0, NSFontWeightBold), g1, pTrunc)];
+
+  int cols = 28, rows = 8;
+  CGFloat areaX = 12.0, areaY = 25.0;
+  CGFloat cw = (b.size.width - 24.0) / cols;
+  CGFloat rh = MAX(4.0, (b.size.height - areaY - 8.0) / rows);
+
+  for (int r = 0; r < rows; r++) {
+    for (int c = 0; c < cols; c++) {
+      double v = 0.5 + 0.5 * sin(c * 0.35 + self.phase * 2.2 + r * 0.55) * cos(c * 0.18 - r * 0.3);
+      NSColor *cellCol = [NSColor colorWithHue:(0.78 - v * 0.65) saturation:0.92 brightness:(0.35 + v * 0.65) alpha:0.88];
+      [cellCol setFill];
+      NSRectFill(NSMakeRect(areaX + c * cw, areaY + r * rh, MAX(2.0, cw - 1.2), MAX(2.0, rh - 1.2)));
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  self.peakFreqHz = (self.peakFreqHz > 2000.0) ? 440.0 : (self.peakFreqHz * 1.5);
+  window_play_sfx("synth_chord");
+  [self setNeedsDisplay:YES];
+}
+@end
+
+void *window_add_spectrogram_control(main__WindowInfo *info, const char *name, const char *title, const char *palette, double peak_freq_hz, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  int h = height > 80 ? height : 135;
+  __block SGSpectrogramView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGSpectrogramView alloc] initWithFrame:NSMakeRect(0, 0, 420, h)];
+    view.specTitle = nsstring(title ?: "FFT WATERFALL SPECTROGRAM");
+    view.palette = nsstring(palette ?: "cyber_magma");
+    view.peakFreqHz = peak_freq_hz > 20.0 ? peak_freq_hz : 880.0;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:280].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_spectrogram_params(main__WindowInfo *info, const char *name, const char *palette, double peak_freq_hz) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSString *pStr = nsstring(palette ?: "cyber_magma");
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGSpectrogramView class]]) {
+      SGSpectrogramView *sp = (SGSpectrogramView *)v;
+      sp.palette = pStr;
+      sp.peakFreqHz = peak_freq_hz;
+      [sp setNeedsDisplay:YES];
+    }
+  });
+}
+
+double window_get_spectrogram_peak_freq(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 440.0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block double res = 440.0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGSpectrogramView class]]) {
+      res = [(SGSpectrogramView *)v peakFreqHz];
+    }
+  });
+  return res;
+}
+
+// ============================================================================
+// 60. Aerospace 3D Artificial Horizon, Pitch/Roll Gyroscope & Avionics HUD (SGAttitudeIndicatorView)
+// ============================================================================
+@interface SGAttitudeIndicatorView : NSView
+@property (nonatomic, copy) NSString *hudTitle;
+@property (nonatomic, assign) double pitchDeg;
+@property (nonatomic, assign) double rollDeg;
+@property (nonatomic, assign) double yawDeg;
+@property (nonatomic, assign) double phase;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGAttitudeIndicatorView
+- (void)dealloc {
+  [_hudTitle release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.03 green:0.05 blue:0.10 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  NSPoint center = NSMakePoint(NSMidX(b), NSMidY(b) - 4.0);
+  CGFloat rad = MIN(b.size.width, b.size.height) * 0.36;
+
+  [NSGraphicsContext saveGraphicsState];
+  NSBezierPath *dialClip = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(center.x - rad, center.y - rad, rad * 2, rad * 2)];
+  [dialClip addClip];
+
+  NSAffineTransform *xf = [NSAffineTransform transform];
+  [xf translateXBy:center.x yBy:center.y];
+  [xf rotateByDegrees:self.rollDeg + sin(self.phase) * 3.0];
+  [xf translateXBy:0 yBy:-(self.pitchDeg * 1.4)];
+  [xf concat];
+
+  // Sky & Ground hemispheres
+  [[NSColor colorWithSRGBRed:0.06 green:0.32 blue:0.68 alpha:0.92] setFill];
+  NSRectFill(NSMakeRect(-rad * 2, 0, rad * 4, rad * 2));
+  [[NSColor colorWithSRGBRed:0.38 green:0.22 blue:0.08 alpha:0.92] setFill];
+  NSRectFill(NSMakeRect(-rad * 2, -rad * 2, rad * 4, rad * 2));
+
+  // Horizon line & Pitch ladder
+  [[NSColor whiteColor] setStroke];
+  NSBezierPath *hor = [NSBezierPath bezierPath];
+  [hor moveToPoint:NSMakePoint(-rad * 1.5, 0)];
+  [hor lineToPoint:NSMakePoint(rad * 1.5, 0)];
+  for (int p = -20; p <= 20; p += 10) {
+    if (p == 0) continue;
+    [hor moveToPoint:NSMakePoint(-18, p * 1.4)];
+    [hor lineToPoint:NSMakePoint(18, p * 1.4)];
+  }
+  hor.lineWidth = 1.6;
+  [hor stroke];
+  [NSGraphicsContext restoreGraphicsState];
+
+  // Fixed Aircraft Reticle & Rim
+  [g1 setStroke];
+  dialClip.lineWidth = 2.0;
+  [dialClip stroke];
+  NSBezierPath *ret = [NSBezierPath bezierPath];
+  [ret moveToPoint:NSMakePoint(center.x - 28, center.y)];
+  [ret lineToPoint:NSMakePoint(center.x - 8, center.y)];
+  [ret moveToPoint:NSMakePoint(center.x + 8, center.y)];
+  [ret lineToPoint:NSMakePoint(center.x + 28, center.y)];
+  ret.lineWidth = 2.4;
+  [ret stroke];
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSString *hdr = [NSString stringWithFormat:@"✈️ %@ • P:%.0f° R:%.0f° Y:%03.0f°", self.hudTitle ?: @"AVIONICS HUD", self.pitchDeg, self.rollDeg, self.yawDeg];
+  [hdr drawInRect:NSMakeRect(10, b.size.height - 17, MAX(40.0, b.size.width - 20.0), 14) withAttributes:sgTextAttrs(sgMonoFont(8.5, NSFontWeightBold), g1, pTrunc)];
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+  self.rollDeg = ((pt.x / MAX(20.0, self.bounds.size.width)) - 0.5) * 60.0;
+  self.pitchDeg = ((pt.y / MAX(20.0, self.bounds.size.height)) - 0.5) * 40.0;
+  window_play_sfx("radar_ping");
+  [self setNeedsDisplay:YES];
+}
+- (void)mouseDragged:(NSEvent *)event {
+  [self mouseDown:event];
+}
+@end
+
+void *window_add_attitude_indicator_control(main__WindowInfo *info, const char *name, const char *title, double pitch_deg, double roll_deg, double yaw_deg, int size) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  int sz = size > 100 ? size : 165;
+  __block SGAttitudeIndicatorView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGAttitudeIndicatorView alloc] initWithFrame:NSMakeRect(0, 0, sz + 60, sz)];
+    view.hudTitle = nsstring(title ?: "AVIONICS GYRO");
+    view.pitchDeg = pitch_deg;
+    view.rollDeg = roll_deg;
+    view.yawDeg = yaw_deg;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:sz + 40].active = YES;
+    [view.heightAnchor constraintEqualToConstant:sz].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_attitude_telemetry(main__WindowInfo *info, const char *name, double pitch_deg, double roll_deg, double yaw_deg) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGAttitudeIndicatorView class]]) {
+      SGAttitudeIndicatorView *ai = (SGAttitudeIndicatorView *)v;
+      ai.pitchDeg = pitch_deg;
+      ai.rollDeg = roll_deg;
+      ai.yawDeg = yaw_deg;
+      [ai setNeedsDisplay:YES];
+    }
+  });
+}
+
+double window_get_attitude_pitch(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0.0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block double res = 0.0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGAttitudeIndicatorView class]]) {
+      res = [(SGAttitudeIndicatorView *)v pitchDeg];
+    }
+  });
+  return res;
+}
+
+double window_get_attitude_roll(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0.0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block double res = 0.0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGAttitudeIndicatorView class]]) {
+      res = [(SGAttitudeIndicatorView *)v rollDeg];
+    }
+  });
+  return res;
+}
+
+// ============================================================================
+// 61. Weekly Time-Slot Calendar & Appointment Schedule Grid (SGSchedulePlannerView)
+// ============================================================================
+@interface SGSchedulePlannerView : NSView
+@property (nonatomic, copy) NSString *plannerTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *days;
+@property (nonatomic, strong) NSMutableArray<NSString *> *events;
+@property (nonatomic, assign) int selectedSlot;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGSchedulePlannerView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_plannerTitle release];
+  [_days release];
+  [_events release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  [self.plannerTitle drawAtPoint:NSMakePoint(12, 6) withAttributes:sgTextAttrs(sgMonoFont(9.2, NSFontWeightBold), g1, nil)];
+
+  int dCnt = MAX(1, (int)self.days.count);
+  CGFloat leftX = 48.0;
+  CGFloat colW = MAX(32.0, (b.size.width - leftX - 10.0) / dCnt);
+  CGFloat topY = 24.0;
+  CGFloat slotH = MAX(18.0, (b.size.height - topY - 18.0) / 3.0);
+
+  NSArray<NSString *> *hours = @[@"09:00", @"12:00", @"15:00"];
+  for (int r = 0; r < 3; r++) {
+    [hours[r] drawAtPoint:NSMakePoint(8, topY + 14 + r * slotH + 4) withAttributes:sgTextAttrs(sgMonoFont(8.2, NSFontWeightSemibold), [NSColor grayColor], nil)];
+  }
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  for (int d = 0; d < dCnt; d++) {
+    CGFloat cx = leftX + d * colW;
+    [self.days[d] drawAtPoint:NSMakePoint(cx + 4, topY) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), [NSColor whiteColor], nil)];
+    for (int r = 0; r < 3; r++) {
+      int slotIdx = d * 3 + r;
+      NSRect sr = NSMakeRect(cx + 2, topY + 14 + r * slotH, colW - 4, slotH - 3);
+      BOOL hasEv = (d < (int)self.events.count && r == (d % 3));
+      NSColor *ec = (d % 2 == 0) ? g1 : g2;
+      if (hasEv || slotIdx == self.selectedSlot) {
+        [[ec colorWithAlphaComponent:0.28] setFill];
+        NSBezierPath *ep = [NSBezierPath bezierPathWithRoundedRect:sr xRadius:4.0 yRadius:4.0];
+        [ep fill];
+        [ec setStroke];
+        [ep stroke];
+        NSString *evTxt = (d < (int)self.events.count) ? self.events[d] : @"Booked";
+        [evTxt drawInRect:NSMakeRect(sr.origin.x + 5, NSMidY(sr) - 6.5, MAX(14.0, sr.size.width - 10), 14)
+           withAttributes:sgTextAttrs(sgSysFont(8.4, NSFontWeightBold), [NSColor whiteColor], pTrunc)];
+      } else {
+        [[[NSColor whiteColor] colorWithAlphaComponent:0.08] setStroke];
+        [[NSBezierPath bezierPathWithRoundedRect:sr xRadius:3.0 yRadius:3.0] stroke];
+      }
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  self.selectedSlot = (self.selectedSlot + 1) % MAX(1, (int)self.days.count * 3);
+  window_play_sfx("ui_click");
+  [self setNeedsDisplay:YES];
+}
+@end
+
+void *window_add_schedule_planner_control(main__WindowInfo *info, const char *name, const char *title, const char **days, int day_count, const char **events, int event_count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *dArr = [NSMutableArray array];
+  NSMutableArray<NSString *> *eArr = [NSMutableArray array];
+  for (int i = 0; i < day_count; i++) [dArr addObject:nsstring((days && days[i]) ? days[i] : "Day")];
+  for (int i = 0; i < event_count; i++) [eArr addObject:nsstring((events && events[i]) ? events[i] : "Sync")];
+  int h = height > 90 ? height : 140;
+  __block SGSchedulePlannerView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGSchedulePlannerView alloc] initWithFrame:NSMakeRect(0, 0, 440, h)];
+    view.plannerTitle = nsstring(title ?: "📅 WEEKLY SCHEDULE PLANNER");
+    view.days = dArr;
+    view.events = eArr;
+    view.selectedSlot = 0;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:320].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_schedule_events(main__WindowInfo *info, const char *name, const char **events, int event_count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *eArr = [NSMutableArray array];
+  for (int i = 0; i < event_count; i++) [eArr addObject:nsstring((events && events[i]) ? events[i] : "Sync")];
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGSchedulePlannerView class]]) {
+      SGSchedulePlannerView *sp = (SGSchedulePlannerView *)v;
+      sp.events = eArr;
+      [sp setNeedsDisplay:YES];
+    }
+  });
+}
+
+int window_get_schedule_selected_slot(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int slot = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGSchedulePlannerView class]]) {
+      slot = [(SGSchedulePlannerView *)v selectedSlot];
+    }
+  });
+  return slot;
+}
+
+// ============================================================================
+// 62. Interactive Hierarchical Mind Map & Org Chart Canvas (SGMindMapView)
+// ============================================================================
+@interface SGMindMapView : NSView
+@property (nonatomic, copy) NSString *rootTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *branches;
+@property (nonatomic, assign) int selectedBranch;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGMindMapView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_rootTitle release];
+  [_branches release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  NSRect rootR = NSMakeRect(16, NSMidY(b) - 16, MAX(115.0, b.size.width * 0.30), 32);
+  int cnt = (int)self.branches.count;
+  if (cnt > 0) {
+    CGFloat topY = 16.0;
+    CGFloat rowH = MAX(22.0, (b.size.height - 28.0) / cnt);
+    CGFloat bx = MAX(NSMaxX(rootR) + 42.0, b.size.width * 0.48);
+    for (int i = 0; i < cnt; i++) {
+      CGFloat by = topY + (i + 0.5) * rowH;
+      NSColor *bc = (i == self.selectedBranch) ? g1 : g2;
+
+      NSBezierPath *conn = [NSBezierPath bezierPath];
+      [conn moveToPoint:NSMakePoint(NSMaxX(rootR), NSMidY(rootR))];
+      [conn curveToPoint:NSMakePoint(bx, by)
+           controlPoint1:NSMakePoint(NSMaxX(rootR) + (bx - NSMaxX(rootR)) * 0.5, NSMidY(rootR))
+           controlPoint2:NSMakePoint(bx - (bx - NSMaxX(rootR)) * 0.5, by)];
+      [bc setStroke];
+      conn.lineWidth = (i == self.selectedBranch) ? 2.2 : 1.4;
+      [conn stroke];
+
+      NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+      pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+      NSRect nodeR = NSMakeRect(bx, by - 11, MAX(80.0, b.size.width - bx - 16.0), 22);
+      [[bc colorWithAlphaComponent:0.22] setFill];
+      NSBezierPath *np = [NSBezierPath bezierPathWithRoundedRect:nodeR xRadius:6.0 yRadius:6.0];
+      [np fill];
+      [np stroke];
+      [self.branches[i] drawInRect:NSInsetRect(nodeR, 8, 4) withAttributes:sgTextAttrs(sgSysFont(9.5, NSFontWeightBold), [NSColor whiteColor], pTrunc)];
+    }
+  }
+
+  // Root Hub Node
+  NSMutableParagraphStyle *pRoot = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pRoot.lineBreakMode = NSLineBreakByTruncatingTail;
+  [[g1 colorWithAlphaComponent:0.28] setFill];
+  NSBezierPath *rp = [NSBezierPath bezierPathWithRoundedRect:rootR xRadius:8.0 yRadius:8.0];
+  [rp fill];
+  [g1 setStroke];
+  rp.lineWidth = 2.0;
+  [rp stroke];
+  [self.rootTitle drawInRect:NSInsetRect(rootR, 8, 9) withAttributes:sgTextAttrs(sgMonoFont(9.2, NSFontWeightBlack), [NSColor whiteColor], pRoot)];
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  if (self.branches.count > 0) {
+    self.selectedBranch = (self.selectedBranch + 1) % (int)self.branches.count;
+    window_play_sfx("neon_hover");
+    [self setNeedsDisplay:YES];
+  }
+}
+@end
+
+void *window_add_mind_map_control(main__WindowInfo *info, const char *name, const char *root_title, const char **branches, int count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *bArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) [bArr addObject:nsstring((branches && branches[i]) ? branches[i] : "Branch")];
+  int h = height > 80 ? height : 135;
+  __block SGMindMapView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGMindMapView alloc] initWithFrame:NSMakeRect(0, 0, 380, h)];
+    view.rootTitle = nsstring(root_title ?: "🧠 MIND MAP");
+    view.branches = bArr;
+    view.selectedBranch = 0;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:280].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_mind_map_root(main__WindowInfo *info, const char *name, const char *root_title, const char **branches, int count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSString *rStr = nsstring(root_title ?: "MIND MAP");
+  NSMutableArray<NSString *> *bArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) [bArr addObject:nsstring((branches && branches[i]) ? branches[i] : "Branch")];
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGMindMapView class]]) {
+      SGMindMapView *mm = (SGMindMapView *)v;
+      mm.rootTitle = rStr;
+      mm.branches = bArr;
+      [mm setNeedsDisplay:YES];
+    }
+  });
+}
+
+int window_get_mind_map_selected(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int idx = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGMindMapView class]]) {
+      idx = [(SGMindMapView *)v selectedBranch];
+    }
+  });
+  return idx;
+}
+
+// ============================================================================
+// 63. Database Entity-Relationship (ER) Schema Diagram Designer (SGERDiagramView)
+// ============================================================================
+@interface SGERDiagramView : NSView
+@property (nonatomic, copy) NSString *diagramTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *tables;
+@property (nonatomic, strong) NSMutableArray<NSString *> *fieldsSpec;
+@property (nonatomic, assign) int selectedTable;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGERDiagramView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_diagramTitle release];
+  [_tables release];
+  [_fieldsSpec release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  [self.diagramTitle drawAtPoint:NSMakePoint(12, 6) withAttributes:sgTextAttrs(sgMonoFont(9.2, NSFontWeightBold), g1, nil)];
+
+  int cnt = (int)MIN(self.tables.count, self.fieldsSpec.count);
+  if (cnt > 0) {
+    CGFloat cardW = MAX(95.0, (b.size.width - 36.0) / cnt - 12.0);
+    CGFloat topY = 25.0;
+    CGFloat cardH = MAX(50.0, b.size.height - topY - 10.0);
+
+    for (int i = 0; i < cnt; i++) {
+      CGFloat tx = 14.0 + i * (cardW + 14.0);
+      NSRect tr = NSMakeRect(tx, topY, cardW, cardH);
+      NSColor *tc = (i == self.selectedTable) ? g1 : g2;
+      [[NSColor colorWithSRGBRed:0.07 green:0.10 blue:0.18 alpha:0.96] setFill];
+      NSBezierPath *tp = [NSBezierPath bezierPathWithRoundedRect:tr xRadius:7.0 yRadius:7.0];
+      [tp fill];
+      [tc setStroke];
+      tp.lineWidth = (i == self.selectedTable) ? 1.8 : 1.1;
+      [tp stroke];
+
+      NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+      pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+      [self.tables[i] drawInRect:NSMakeRect(tx + 8, topY + 5, cardW - 14, 15) withAttributes:sgTextAttrs(sgMonoFont(9.2, NSFontWeightBlack), tc, pTrunc)];
+      NSString *formattedFields = [self.fieldsSpec[i] stringByReplacingOccurrencesOfString:@"|" withString:@"\n"];
+      [formattedFields drawInRect:NSMakeRect(tx + 8, topY + 23, cardW - 14, cardH - 26)
+                   withAttributes:sgTextAttrs(sgMonoFont(8.4, NSFontWeightRegular), [NSColor whiteColor], nil)];
+
+      if (i + 1 < cnt) {
+        [g1 setStroke];
+        NSBezierPath *rel = [NSBezierPath bezierPath];
+        [rel moveToPoint:NSMakePoint(NSMaxX(tr), NSMidY(tr))];
+        [rel lineToPoint:NSMakePoint(NSMaxX(tr) + 14.0, NSMidY(tr))];
+        rel.lineWidth = 1.6;
+        [rel stroke];
+      }
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  if (self.tables.count > 0) {
+    self.selectedTable = (self.selectedTable + 1) % (int)self.tables.count;
+    window_play_sfx("ui_click");
+    [self setNeedsDisplay:YES];
+  }
+}
+@end
+
+void *window_add_er_diagram_control(main__WindowInfo *info, const char *name, const char *title, const char **tables, const char **fields_spec, int count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *tArr = [NSMutableArray array];
+  NSMutableArray<NSString *> *fArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [tArr addObject:nsstring((tables && tables[i]) ? tables[i] : "table")];
+    [fArr addObject:nsstring((fields_spec && fields_spec[i]) ? fields_spec[i] : "🔑 id INT")];
+  }
+  int h = height > 85 ? height : 135;
+  __block SGERDiagramView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGERDiagramView alloc] initWithFrame:NSMakeRect(0, 0, 440, h)];
+    view.diagramTitle = nsstring(title ?: "🗄️ SQL ENTITY-RELATIONSHIP (ER) SCHEMA");
+    view.tables = tArr;
+    view.fieldsSpec = fArr;
+    view.selectedTable = 0;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:320].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_er_diagram_tables(main__WindowInfo *info, const char *name, const char **tables, const char **fields_spec, int count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *tArr = [NSMutableArray array];
+  NSMutableArray<NSString *> *fArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) {
+    [tArr addObject:nsstring((tables && tables[i]) ? tables[i] : "table")];
+    [fArr addObject:nsstring((fields_spec && fields_spec[i]) ? fields_spec[i] : "🔑 id INT")];
+  }
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGERDiagramView class]]) {
+      SGERDiagramView *er = (SGERDiagramView *)v;
+      er.tables = tArr;
+      er.fieldsSpec = fArr;
+      [er setNeedsDisplay:YES];
+    }
+  });
+}
+
+int window_get_er_diagram_selected(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int idx = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGERDiagramView class]]) {
+      idx = [(SGERDiagramView *)v selectedTable];
+    }
+  });
+  return idx;
+}
+
+// ============================================================================
+// 64. Visual Boolean Filter & SQL Rule Query Builder (SGQueryBuilderView)
+// ============================================================================
+@interface SGQueryBuilderView : NSView
+@property (nonatomic, copy) NSString *builderTitle;
+@property (nonatomic, copy) NSString *logicOp;
+@property (nonatomic, strong) NSMutableArray<NSString *> *rules;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGQueryBuilderView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_builderTitle release];
+  [_logicOp release];
+  [_rules release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSString *op = [self.logicOp ?: @"AND" uppercaseString];
+  NSString *hdr = [NSString stringWithFormat:@"🔍 %@ • [%@] • CLICK TO TOGGLE", self.builderTitle ?: @"RULE QUERY BUILDER", op];
+  [hdr drawInRect:NSMakeRect(12, 6, MAX(40.0, b.size.width - 24.0), 15) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), g1, pTrunc)];
+
+  CGFloat y = 26.0;
+  for (NSString *r in self.rules) {
+    if (y + 22.0 > b.size.height - 20.0) break;
+    NSRect rr = NSMakeRect(12, y, b.size.width - 24, 20);
+    [[NSColor colorWithSRGBRed:0.08 green:0.12 blue:0.22 alpha:0.92] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:rr xRadius:5.0 yRadius:5.0] fill];
+    [r drawInRect:NSMakeRect(18, y + 3, MAX(20.0, b.size.width - 36.0), 15) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightSemibold), [NSColor whiteColor], pTrunc)];
+    y += 23.0;
+  }
+
+  NSString *joiner = [NSString stringWithFormat:@" %@ ", op];
+  NSString *sql = [NSString stringWithFormat:@"SELECT * FROM telemetry WHERE %@", [self.rules componentsJoinedByString:joiner]];
+  [sql drawInRect:NSMakeRect(12, b.size.height - 19, b.size.width - 24, 15) withAttributes:sgTextAttrs(sgMonoFont(8.5, NSFontWeightBold), g2, pTrunc)];
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  self.logicOp = [[self.logicOp uppercaseString] isEqualToString:@"AND"] ? @"OR" : @"AND";
+  window_play_sfx("cyber_click");
+  [self setNeedsDisplay:YES];
+}
+@end
+
+void *window_add_query_builder_control(main__WindowInfo *info, const char *name, const char *title, const char *logic_op, const char **rules, int count, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *rArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) [rArr addObject:nsstring((rules && rules[i]) ? rules[i] : "status = 'active'")];
+  int h = height > 80 ? height : 125;
+  __block SGQueryBuilderView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGQueryBuilderView alloc] initWithFrame:NSMakeRect(0, 0, 420, h)];
+    view.builderTitle = nsstring(title ?: "PREDICATE & SQL RULE BUILDER");
+    view.logicOp = nsstring(logic_op ?: "AND");
+    view.rules = rArr;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:300].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_query_builder_rules(main__WindowInfo *info, const char *name, const char *logic_op, const char **rules, int count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSString *opStr = nsstring(logic_op ?: "AND");
+  NSMutableArray<NSString *> *rArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) [rArr addObject:nsstring((rules && rules[i]) ? rules[i] : "status = 'active'")];
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGQueryBuilderView class]]) {
+      SGQueryBuilderView *qb = (SGQueryBuilderView *)v;
+      qb.logicOp = opStr;
+      qb.rules = rArr;
+      [qb setNeedsDisplay:YES];
+    }
+  });
+}
+
+const char *window_get_query_builder_sql(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return strdup("");
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block NSString *res = @"";
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGQueryBuilderView class]]) {
+      SGQueryBuilderView *qb = (SGQueryBuilderView *)v;
+      NSString *joiner = [NSString stringWithFormat:@" %@ ", [qb.logicOp ?: @"AND" uppercaseString]];
+      NSString *clauses = [qb.rules componentsJoinedByString:joiner] ?: @"1=1";
+      res = [NSString stringWithFormat:@"SELECT * FROM telemetry WHERE %@", clauses];
+    }
+  });
+  return strdup([res UTF8String]);
+}
+
+// ============================================================================
+// 65. Global Vector World Map, CDN Latency & Cyber Packet Arc Telemetry (SGWorldMapTrafficView)
+// ============================================================================
+@interface SGWorldMapTrafficView : NSView
+@property (nonatomic, copy) NSString *mapTitle;
+@property (nonatomic, copy) NSString *activeRegion;
+@property (nonatomic, assign) int rpsCount;
+@property (nonatomic, assign) double avgLatencyMs;
+@property (nonatomic, assign) double phase;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGWorldMapTrafficView
+- (void)dealloc {
+  [_mapTitle release];
+  [_activeRegion release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:1.0 green:0.16 blue:0.52 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.02 green:0.05 blue:0.11 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  // Latitude / Longitude Grid
+  [[g1 colorWithAlphaComponent:0.10] setStroke];
+  for (int i = 1; i < 6; i++) {
+    CGFloat gx = b.size.width * (i / 6.0);
+    NSBezierPath *vl = [NSBezierPath bezierPath];
+    [vl moveToPoint:NSMakePoint(gx, 8)]; [vl lineToPoint:NSMakePoint(gx, b.size.height - 20)];
+    [vl stroke];
+  }
+
+  // Global PoP Coordinates (SFO, NYC, LON, FRA, TYO, SYD)
+  CGFloat popsX[6] = {0.13, 0.27, 0.43, 0.58, 0.74, 0.87};
+  CGFloat popsY[6] = {0.58, 0.64, 0.68, 0.52, 0.62, 0.28};
+  NSArray<NSString *> *popNames = @[@"US-WEST", @"US-EAST", @"EU-LON", @"EU-FRA", @"AP-TYO", @"AP-SYD"];
+
+  for (int i = 0; i < 5; i++) {
+    NSPoint pA = NSMakePoint(b.size.width * popsX[i], (b.size.height - 22) * popsY[i] + 8);
+    NSPoint pB = NSMakePoint(b.size.width * popsX[i + 1], (b.size.height - 22) * popsY[i + 1] + 8);
+    NSPoint ctrl = NSMakePoint((pA.x + pB.x) * 0.5, MAX(pA.y, pB.y) + 26.0);
+
+    [[g1 colorWithAlphaComponent:0.45] setStroke];
+    NSBezierPath *arc = [NSBezierPath bezierPath];
+    [arc moveToPoint:pA];
+    [arc curveToPoint:pB controlPoint1:ctrl controlPoint2:ctrl];
+    arc.lineWidth = 1.5;
+    [arc stroke];
+
+    // Flying packet pulse along arc
+    double t = fmod(fabs(self.phase * 0.8 + i * 0.23), 1.0);
+    double u = 1.0 - t;
+    CGFloat px = u*u*pA.x + 2*u*t*ctrl.x + t*t*pB.x;
+    CGFloat py = u*u*pA.y + 2*u*t*ctrl.y + t*t*pB.y;
+    [g2 setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(px - 3.5, py - 3.5, 7, 7)] fill];
+  }
+
+  for (int i = 0; i < 6; i++) {
+    NSPoint pt = NSMakePoint(b.size.width * popsX[i], (b.size.height - 22) * popsY[i] + 8);
+    [g1 setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(pt.x - 4, pt.y - 4, 8, 8)] fill];
+    [popNames[i] drawAtPoint:NSMakePoint(pt.x - 16, pt.y - 16) withAttributes:sgTextAttrs(sgMonoFont(8.0, NSFontWeightBold), [NSColor whiteColor], nil)];
+  }
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSString *hdr = [NSString stringWithFormat:@"🌍 %@ • [%@] • %d RPS • %.1f ms", self.mapTitle ?: @"GLOBAL CDN", self.activeRegion ?: @"US-WEST", self.rpsCount, self.avgLatencyMs];
+  [hdr drawInRect:NSMakeRect(12, b.size.height - 17, MAX(40.0, b.size.width - 24.0), 14) withAttributes:sgTextAttrs(sgMonoFont(8.6, NSFontWeightBold), g1, pTrunc)];
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  NSArray<NSString *> *regs = @[@"US-WEST", @"US-EAST", @"EU-LON", @"EU-FRA", @"AP-TYO", @"AP-SYD"];
+  NSUInteger idx = [regs indexOfObject:self.activeRegion ?: @"US-WEST"];
+  self.activeRegion = regs[(idx == NSNotFound) ? 0 : ((idx + 1) % regs.count)];
+  window_play_sfx("radar_ping");
+  [self setNeedsDisplay:YES];
+}
+@end
+
+void *window_add_world_map_traffic_control(main__WindowInfo *info, const char *name, const char *title, const char *active_region, int rps_count, double avg_latency_ms, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  int h = height > 90 ? height : 145;
+  __block SGWorldMapTrafficView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGWorldMapTrafficView alloc] initWithFrame:NSMakeRect(0, 0, 480, h)];
+    view.mapTitle = nsstring(title ?: "GLOBAL EDGE CDN TRAFFIC");
+    view.activeRegion = nsstring(active_region ?: "US-WEST");
+    view.rpsCount = rps_count > 0 ? rps_count : 48200;
+    view.avgLatencyMs = avg_latency_ms > 0.1 ? avg_latency_ms : 14.2;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:340].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_world_map_telemetry(main__WindowInfo *info, const char *name, const char *active_region, int rps_count, double avg_latency_ms) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSString *rStr = nsstring(active_region ?: "US-WEST");
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGWorldMapTrafficView class]]) {
+      SGWorldMapTrafficView *wm = (SGWorldMapTrafficView *)v;
+      wm.activeRegion = rStr;
+      wm.rpsCount = rps_count;
+      wm.avgLatencyMs = avg_latency_ms;
+      [wm setNeedsDisplay:YES];
+    }
+  });
+}
+
+const char *window_get_world_map_region(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return strdup("");
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block NSString *res = @"";
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGWorldMapTrafficView class]]) {
+      res = [(SGWorldMapTrafficView *)v activeRegion] ?: @"";
+    }
+  });
+  return strdup([res UTF8String]);
+}
+
+// ============================================================================
+// 66. Dual-Stick Robotics Teleop & Gamepad Telemetry Controller (SGGamepadControllerView)
+// ============================================================================
+@interface SGGamepadControllerView : NSView
+@property (nonatomic, copy) NSString *padTitle;
+@property (nonatomic, assign) double lx;
+@property (nonatomic, assign) double ly;
+@property (nonatomic, assign) double rx;
+@property (nonatomic, assign) double ry;
+@property (nonatomic, assign) int buttonsMask;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGGamepadControllerView
+- (void)dealloc {
+  [_padTitle release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:1.0 green:0.16 blue:0.52 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  CGFloat rad = MIN(b.size.width * 0.16, (b.size.height - 28.0) * 0.38);
+  NSPoint leftWell = NSMakePoint(b.size.width * 0.25, NSMidY(b) - 4.0);
+  NSPoint rightWell = NSMakePoint(b.size.width * 0.75, NSMidY(b) - 4.0);
+
+  for (int s = 0; s < 2; s++) {
+    NSPoint c = (s == 0) ? leftWell : rightWell;
+    double sx = (s == 0) ? self.lx : self.rx;
+    double sy = (s == 0) ? self.ly : self.ry;
+    NSColor *sc = (s == 0) ? g1 : g2;
+    [[sc colorWithAlphaComponent:0.25] setStroke];
+    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(c.x - rad, c.y - rad, rad * 2, rad * 2)] stroke];
+
+    NSPoint thumb = NSMakePoint(c.x + sx * rad * 0.65, c.y + sy * rad * 0.65);
+    [[sc colorWithAlphaComponent:0.45] setFill];
+    NSBezierPath *tp = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(thumb.x - 12, thumb.y - 12, 24, 24)];
+    [tp fill];
+    [sc setStroke];
+    tp.lineWidth = 1.8;
+    [tp stroke];
+  }
+
+  // Center ABXY & Telemetry Readout
+  NSArray<NSString *> *btns = @[@"A", @"B", @"X", @"Y"];
+  for (int i = 0; i < 4; i++) {
+    BOOL on = (self.buttonsMask & (1 << i)) != 0;
+    NSRect br = NSMakeRect(NSMidX(b) - 42 + i * 22, NSMidY(b) - 10, 18, 18);
+    [(on ? g1 : [NSColor darkGrayColor]) setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:br] fill];
+    [btns[i] drawAtPoint:NSMakePoint(br.origin.x + 5, br.origin.y + 2) withAttributes:sgTextAttrs(sgMonoFont(9.0, NSFontWeightBlack), [NSColor blackColor], nil)];
+  }
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSString *hdr = [NSString stringWithFormat:@"🎮 %@ • L(%.2f,%.2f) R(%.2f,%.2f)", self.padTitle ?: @"GAMEPAD TELEOP", self.lx, self.ly, self.rx, self.ry];
+  [hdr drawInRect:NSMakeRect(12, b.size.height - 17, MAX(40.0, b.size.width - 24.0), 14) withAttributes:sgTextAttrs(sgMonoFont(8.5, NSFontWeightBold), g1, pTrunc)];
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  self.buttonsMask = (self.buttonsMask + 1) & 0x0F;
+  self.lx = sin(self.buttonsMask * 0.8) * 0.7;
+  self.ry = cos(self.buttonsMask * 0.8) * 0.7;
+  window_play_sfx("mech_key");
+  [self setNeedsDisplay:YES];
+}
+@end
+
+void *window_add_gamepad_controller_control(main__WindowInfo *info, const char *name, const char *title, double lx, double ly, double rx, double ry, int buttons_mask, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  int h = height > 85 ? height : 130;
+  __block SGGamepadControllerView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGGamepadControllerView alloc] initWithFrame:NSMakeRect(0, 0, 380, h)];
+    view.padTitle = nsstring(title ?: "DUAL-STICK TELEOP CONTROLLER");
+    view.lx = lx; view.ly = ly; view.rx = rx; view.ry = ry;
+    view.buttonsMask = buttons_mask;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:280].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_gamepad_state(main__WindowInfo *info, const char *name, double lx, double ly, double rx, double ry, int buttons_mask) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGGamepadControllerView class]]) {
+      SGGamepadControllerView *gp = (SGGamepadControllerView *)v;
+      gp.lx = lx; gp.ly = ly; gp.rx = rx; gp.ry = ry;
+      gp.buttonsMask = buttons_mask;
+      [gp setNeedsDisplay:YES];
+    }
+  });
+}
+
+int window_get_gamepad_buttons(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int mask = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGGamepadControllerView class]]) {
+      mask = [(SGGamepadControllerView *)v buttonsMask];
+    }
+  });
+  return mask;
+}
+
+// ============================================================================
+// 67. Silicon Die Core Utilization & Thermal Topology Map (SGCpuCoreMapView)
+// ============================================================================
+@interface SGCpuCoreMapView : NSView
+@property (nonatomic, copy) NSString *dieTitle;
+@property (nonatomic, assign) int coreCount;
+@property (nonatomic, assign) int avgLoadPct;
+@property (nonatomic, assign) double tempC;
+@property (nonatomic, assign) double phase;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGCpuCoreMapView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_dieTitle release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.03 green:0.05 blue:0.10 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  int totalCores = MAX(4, MIN(64, self.coreCount > 0 ? self.coreCount : 16));
+  NSString *hdr = [NSString stringWithFormat:@"🔲 %@ • %d CORES • %d%% LOAD • %.1f°C", self.dieTitle ?: @"M4 ULTRA SILICON DIE", totalCores, self.avgLoadPct, self.tempC];
+  [hdr drawInRect:NSMakeRect(12, 6, MAX(40.0, b.size.width - 24.0), 15) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), g1, pTrunc)];
+
+  int cols = (totalCores <= 8) ? 4 : ((totalCores <= 16) ? 8 : 8);
+  int rows = (totalCores + cols - 1) / cols;
+  CGFloat gx = 12.0, gy = 25.0;
+  CGFloat cw = MAX(20.0, (b.size.width - 24.0) / cols);
+  CGFloat rh = MAX(16.0, (b.size.height - gy - 8.0) / MAX(1, rows));
+
+  for (int r = 0; r < rows; r++) {
+    for (int c = 0; c < cols; c++) {
+      int idx = r * cols + c;
+      if (idx >= totalCores) break;
+      NSRect cr = NSInsetRect(NSMakeRect(gx + c * cw, gy + r * rh, cw, rh), 2.0, 2.0);
+      double load = MIN(100.0, MAX(10.0, self.avgLoadPct + 25.0 * sin(idx * 0.7 + self.phase * 2.0)));
+      NSColor *cc = (r == 0) ? g1 : ((r == 1) ? g2 : [NSColor colorWithSRGBRed:0.22 green:0.74 blue:0.97 alpha:1.0]);
+      [[cc colorWithAlphaComponent:(0.18 + 0.55 * (load / 100.0))] setFill];
+      NSBezierPath *cp = [NSBezierPath bezierPathWithRoundedRect:cr xRadius:4.0 yRadius:4.0];
+      [cp fill];
+      [cc setStroke];
+      [cp stroke];
+
+      NSString *cLbl = [NSString stringWithFormat:@"C%02d", idx];
+      [cLbl drawAtPoint:NSMakePoint(cr.origin.x + 4, cr.origin.y + 3) withAttributes:sgTextAttrs(sgMonoFont(8.0, NSFontWeightBold), [NSColor whiteColor], nil)];
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  self.avgLoadPct = (self.avgLoadPct > 80) ? 35 : (self.avgLoadPct + 20);
+  window_play_sfx("cyber_click");
+  [self setNeedsDisplay:YES];
+}
+@end
+
+void *window_add_cpu_core_map_control(main__WindowInfo *info, const char *name, const char *title, int core_count, int avg_load_pct, double temp_c, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  int h = height > 80 ? height : 130;
+  __block SGCpuCoreMapView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGCpuCoreMapView alloc] initWithFrame:NSMakeRect(0, 0, 420, h)];
+    view.dieTitle = nsstring(title ?: "APPLE SILICON DIE TOPOLOGY");
+    view.coreCount = core_count > 0 ? core_count : 24;
+    view.avgLoadPct = avg_load_pct;
+    view.tempC = temp_c > 10.0 ? temp_c : 54.0;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:300].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_cpu_core_map_telemetry(main__WindowInfo *info, const char *name, int avg_load_pct, double temp_c) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGCpuCoreMapView class]]) {
+      SGCpuCoreMapView *cm = (SGCpuCoreMapView *)v;
+      cm.avgLoadPct = avg_load_pct;
+      cm.tempC = temp_c;
+      [cm setNeedsDisplay:YES];
+    }
+  });
+}
+
+int window_get_cpu_core_map_load(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int load = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGCpuCoreMapView class]]) {
+      load = [(SGCpuCoreMapView *)v avgLoadPct];
+    }
+  });
+  return load;
+}
+
+// ============================================================================
+// 68. Interactive 8-Sector Pie / Radial Command Menu (SGRadialMenuView)
+// ============================================================================
+@interface SGRadialMenuView : NSView
+@property (nonatomic, copy) NSString *menuTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *items;
+@property (nonatomic, assign) int selectedIndex;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@property (nonatomic, copy) NSString *controlName;
+@property (nonatomic, assign) void *winPtr;
+@end
+
+@implementation SGRadialMenuView
+- (void)dealloc {
+  [_menuTitle release];
+  [_items release];
+  [_controlName release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *g2 = del.currentGlowColor2 ?: [NSColor colorWithSRGBRed:0.66 green:0.33 blue:0.97 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  NSPoint center = NSMakePoint(NSMidX(b), NSMidY(b) - 6.0);
+  CGFloat outerR = MIN(b.size.width, b.size.height - 20.0) * 0.40;
+  CGFloat innerR = outerR * 0.34;
+  int cnt = MAX(1, (int)self.items.count);
+  double stepDeg = 360.0 / cnt;
+  NSFont *secFont = sgMonoFont(8.2, NSFontWeightBold);
+
+  for (int i = 0; i < cnt; i++) {
+    double a0 = i * stepDeg;
+    double a1 = (i + 1) * stepDeg - 3.0;
+    NSBezierPath *sector = [NSBezierPath bezierPath];
+    [sector moveToPoint:center];
+    [sector appendBezierPathWithArcWithCenter:center radius:outerR startAngle:a0 endAngle:a1 clockwise:NO];
+    [sector closePath];
+    BOOL isSel = (i == self.selectedIndex);
+    [[(isSel ? g1 : g2) colorWithAlphaComponent:(isSel ? 0.42 : 0.18)] setFill];
+    [sector fill];
+    [(isSel ? g1 : [g2 colorWithAlphaComponent:0.5]) setStroke];
+    sector.lineWidth = isSel ? 1.8 : 1.0;
+    [sector stroke];
+
+    double midRad = ((a0 + a1) * 0.5) * M_PI / 180.0;
+    NSDictionary *secAttrs = sgTextAttrs(secFont, [NSColor whiteColor], nil);
+    NSSize ts = [self.items[i] sizeWithAttributes:secAttrs];
+    NSPoint lp = NSMakePoint(center.x + cos(midRad) * (outerR * 0.66) - ts.width * 0.5,
+                             center.y + sin(midRad) * (outerR * 0.66) - ts.height * 0.5);
+    [self.items[i] drawAtPoint:lp withAttributes:secAttrs];
+  }
+
+  // Center Hub
+  [bg setFill];
+  NSBezierPath *hub = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(center.x - innerR, center.y - innerR, innerR * 2, innerR * 2)];
+  [hub fill];
+  [g1 setStroke];
+  hub.lineWidth = 1.6;
+  [hub stroke];
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSString *selName = (self.selectedIndex >= 0 && self.selectedIndex < (int)self.items.count) ? self.items[self.selectedIndex] : @"PIE";
+  NSString *lbl = [NSString stringWithFormat:@"🎯 %@: %@", self.menuTitle ?: @"RADIAL", selName];
+  [lbl drawInRect:NSMakeRect(10, b.size.height - 17, MAX(30.0, b.size.width - 20.0), 14)
+   withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), g1, pTrunc)];
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+- (void)mouseDown:(NSEvent *)event {
+  if (self.items.count > 0) {
+    NSPoint pt = [self convertPoint:event.locationInWindow fromView:nil];
+    NSPoint center = NSMakePoint(NSMidX(self.bounds), NSMidY(self.bounds) - 6.0);
+    double dx = pt.x - center.x;
+    double dy = pt.y - center.y;
+    double dist = hypot(dx, dy);
+    if (dist > 18.0) {
+      double deg = atan2(dy, dx) * 180.0 / M_PI;
+      if (deg < 0.0) deg += 360.0;
+      int hitIdx = (int)(deg / (360.0 / self.items.count)) % (int)self.items.count;
+      if (hitIdx != self.selectedIndex) {
+        self.selectedIndex = hitIdx;
+      } else {
+        self.selectedIndex = (self.selectedIndex + 1) % (int)self.items.count;
+      }
+    } else {
+      self.selectedIndex = (self.selectedIndex + 1) % (int)self.items.count;
+    }
+    window_play_sfx("neon_hover");
+    [self setNeedsDisplay:YES];
+    if (self.winPtr && self.controlName) {
+      vlang_dispatch_event(self.winPtr, [self.controlName UTF8String], "change", [self.items[self.selectedIndex] UTF8String]);
+    }
+  }
+}
+@end
+
+void *window_add_radial_menu_control(main__WindowInfo *info, const char *name, const char *title, const char **items, int count, int selected_index, int size) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *iArr = [NSMutableArray array];
+  for (int i = 0; i < count; i++) [iArr addObject:nsstring((items && items[i]) ? items[i] : "Action")];
+  int sz = size > 100 ? size : 165;
+  __block SGRadialMenuView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGRadialMenuView alloc] initWithFrame:NSMakeRect(0, 0, sz, sz)];
+    view.menuTitle = nsstring(title ?: "RADIAL PIE");
+    view.items = iArr;
+    view.selectedIndex = MAX(0, selected_index);
+    view.appDelegate = delegate;
+    view.controlName = key;
+    view.winPtr = delegate.win_ptr;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:sz].active = YES;
+    [view.heightAnchor constraintEqualToConstant:sz].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_radial_menu_selected(main__WindowInfo *info, const char *name, int selected_index) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGRadialMenuView class]]) {
+      SGRadialMenuView *rm = (SGRadialMenuView *)v;
+      if (rm.items.count > 0) {
+        rm.selectedIndex = ((selected_index % (int)rm.items.count) + (int)rm.items.count) % (int)rm.items.count;
+      }
+      [rm setNeedsDisplay:YES];
+    }
+  });
+}
+
+int window_get_radial_menu_selected(main__WindowInfo *info, const char *name) {
+  if (!info || !info->app_delegate) return 0;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  __block int idx = 0;
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGRadialMenuView class]]) {
+      idx = [(SGRadialMenuView *)v selectedIndex];
+    }
+  });
+  return idx;
+}
+
+// ============================================================================
+// 69. Cross-Tabulation Pivot Table & Aggregation Matrix (SGPivotTableView)
+// ============================================================================
+@interface SGPivotTableView : NSView
+@property (nonatomic, copy) NSString *pivotTitle;
+@property (nonatomic, strong) NSMutableArray<NSString *> *rowLabels;
+@property (nonatomic, strong) NSMutableArray<NSString *> *colLabels;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *valuesFlat;
+@property (nonatomic, assign) AppDelegate *appDelegate;
+@end
+
+@implementation SGPivotTableView
+- (BOOL)isFlipped { return YES; }
+- (void)dealloc {
+  [_pivotTitle release];
+  [_rowLabels release];
+  [_colLabels release];
+  [_valuesFlat release];
+  [super dealloc];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  NSRect b = self.bounds;
+  if (b.size.width <= 10 || b.size.height <= 10) return;
+  AppDelegate *del = self.appDelegate;
+  NSColor *g1 = del.currentGlowColor ?: [NSColor colorWithSRGBRed:0.0 green:0.96 blue:0.83 alpha:1.0];
+  NSColor *bg = del.currentCardBackgroundColor ?: [NSColor colorWithSRGBRed:0.04 green:0.06 blue:0.12 alpha:0.96];
+
+  NSBezierPath *card = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 1, 1) xRadius:12.0 yRadius:12.0];
+  [bg setFill];
+  [card fill];
+
+  NSMutableParagraphStyle *pTrunc = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  pTrunc.lineBreakMode = NSLineBreakByTruncatingTail;
+  [self.pivotTitle drawInRect:NSMakeRect(12, 6, MAX(40.0, b.size.width - 24.0), 15) withAttributes:sgTextAttrs(sgMonoFont(9.0, NSFontWeightBold), g1, pTrunc)];
+
+  int rCnt = (int)self.rowLabels.count;
+  int cCnt = (int)self.colLabels.count;
+  if (rCnt > 0 && cCnt > 0) {
+    CGFloat leftX = 104.0;
+    CGFloat topY = 24.0;
+    CGFloat colW = MAX(42.0, (b.size.width - leftX - 12.0) / cCnt);
+    CGFloat rowH = MAX(18.0, (b.size.height - topY - 22.0) / rCnt);
+
+    for (int c = 0; c < cCnt; c++) {
+      [self.colLabels[c] drawInRect:NSMakeRect(leftX + c * colW + 4, topY, colW - 6, 14) withAttributes:sgTextAttrs(sgMonoFont(8.5, NSFontWeightBold), g1, pTrunc)];
+    }
+
+    for (int r = 0; r < rCnt; r++) {
+      CGFloat ry = topY + 16.0 + r * rowH;
+      [self.rowLabels[r] drawInRect:NSMakeRect(10, ry + 2, leftX - 14.0, 15) withAttributes:sgTextAttrs(sgSysFont(9.0, NSFontWeightBold), [NSColor whiteColor], pTrunc)];
+      for (int c = 0; c < cCnt; c++) {
+        int flatIdx = r * cCnt + c;
+        double val = (flatIdx < (int)self.valuesFlat.count) ? [self.valuesFlat[flatIdx] doubleValue] : 0.0;
+        NSRect cellR = NSMakeRect(leftX + c * colW + 2, ry, colW - 4, rowH - 3);
+        [[g1 colorWithAlphaComponent:MIN(0.38, MAX(0.08, val / 250.0))] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:cellR xRadius:3.5 yRadius:3.5] fill];
+        NSString *vStr = [NSString stringWithFormat:@"%.1f", val];
+        [vStr drawAtPoint:NSMakePoint(cellR.origin.x + 6, cellR.origin.y + 2) withAttributes:sgTextAttrs(sgMonoFont(8.8, NSFontWeightBold), [NSColor whiteColor], nil)];
+      }
+    }
+  }
+
+  [[g1 colorWithAlphaComponent:0.48] setStroke];
+  card.lineWidth = 1.3;
+  [card stroke];
+}
+@end
+
+void *window_add_pivot_table_control(main__WindowInfo *info, const char *name, const char *title, const char **row_labels, int row_count, const char **col_labels, int col_count, const double *values_flat, int height) {
+  if (!info || !info->app_delegate) return NULL;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSString *> *rArr = [NSMutableArray array];
+  NSMutableArray<NSString *> *cArr = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *vArr = [NSMutableArray array];
+  for (int i = 0; i < row_count; i++) [rArr addObject:nsstring((row_labels && row_labels[i]) ? row_labels[i] : "Row")];
+  for (int i = 0; i < col_count; i++) [cArr addObject:nsstring((col_labels && col_labels[i]) ? col_labels[i] : "Col")];
+  int total = row_count * col_count;
+  for (int i = 0; i < total; i++) [vArr addObject:@(values_flat ? values_flat[i] : 42.0)];
+  int h = height > 80 ? height : 135;
+  __block SGPivotTableView *view = nil;
+  sgRunOnMainSync(^{
+    view = [[SGPivotTableView alloc] initWithFrame:NSMakeRect(0, 0, 440, h)];
+    view.pivotTitle = nsstring(title ?: "📊 BI CROSS-TAB PIVOT MATRIX");
+    view.rowLabels = rArr;
+    view.colLabels = cArr;
+    view.valuesFlat = vArr;
+    view.appDelegate = delegate;
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view.widthAnchor constraintGreaterThanOrEqualToConstant:320].active = YES;
+    [view.heightAnchor constraintEqualToConstant:h].active = YES;
+    delegate.controlsByName[key] = view;
+    [delegate addControlToLayout:view];
+  });
+  return (__bridge void *)view;
+}
+
+void window_set_pivot_table_values(main__WindowInfo *info, const char *name, const double *values_flat, int total_count) {
+  if (!info || !info->app_delegate) return;
+  AppDelegate *delegate = (AppDelegate *)info->app_delegate;
+  NSString *key = sgNormKey(name);
+  NSMutableArray<NSNumber *> *vArr = [NSMutableArray array];
+  for (int i = 0; i < total_count; i++) [vArr addObject:@(values_flat ? values_flat[i] : 0.0)];
+  sgRunOnMainSync(^{
+    NSView *v = delegate.controlsByName[key];
+    if ([v isKindOfClass:[SGPivotTableView class]]) {
+      SGPivotTableView *pt = (SGPivotTableView *)v;
+      pt.valuesFlat = vArr;
+      [pt setNeedsDisplay:YES];
+    }
+  });
+}
+
 static void sgStepAllControlsPhase(AppDelegate *delegate, double delta) {
   if (!delegate || !delegate.controlsByName) return;
   static int stepTick = 0;
@@ -30994,6 +34561,30 @@ static void sgStepAllControlsPhase(AppDelegate *delegate, double delta) {
       SGColorWheelView *cw = (SGColorWheelView *)v;
       cw.phase += delta * 1.25;
       [cw setNeedsDisplay:YES];
+    } else if ([v isKindOfClass:[SGCurveEditorView class]]) {
+      SGCurveEditorView *ce = (SGCurveEditorView *)v;
+      ce.phase += delta * 0.85;
+      [ce setNeedsDisplay:YES];
+    } else if ([v isKindOfClass:[SGMixerChannelStripView class]]) {
+      SGMixerChannelStripView *mx = (SGMixerChannelStripView *)v;
+      mx.phase += delta * 1.5;
+      [mx setNeedsDisplay:YES];
+    } else if ([v isKindOfClass:[SGSpectrogramView class]]) {
+      SGSpectrogramView *sp = (SGSpectrogramView *)v;
+      sp.phase += delta * 1.8;
+      [sp setNeedsDisplay:YES];
+    } else if ([v isKindOfClass:[SGAttitudeIndicatorView class]]) {
+      SGAttitudeIndicatorView *ai = (SGAttitudeIndicatorView *)v;
+      ai.phase += delta * 1.4;
+      [ai setNeedsDisplay:YES];
+    } else if ([v isKindOfClass:[SGWorldMapTrafficView class]]) {
+      SGWorldMapTrafficView *wm = (SGWorldMapTrafficView *)v;
+      wm.phase += delta * 1.2;
+      [wm setNeedsDisplay:YES];
+    } else if ([v isKindOfClass:[SGCpuCoreMapView class]]) {
+      SGCpuCoreMapView *cm = (SGCpuCoreMapView *)v;
+      cm.phase += delta * 1.5;
+      [cm setNeedsDisplay:YES];
     }
   }
 }

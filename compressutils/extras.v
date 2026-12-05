@@ -136,9 +136,30 @@ pub fn decompress_limited(algo CompressionAlgorithm, data []u8, max_bytes int) !
 		max: max_bytes
 	}
 	match algo {
-		.gzip { gzip.decompress_with_callback(data, limit_cb, sink)! }
-		.zlib { zlib.decompress_with_callback(data, limit_cb, sink)! }
-		else { deflate.decompress_with_callback(data, limit_cb, sink)! }
+		.gzip {
+			gzip.decompress_with_callback(data, limit_cb, sink) or {
+				if sink.exceeded {
+					return error('decompressed data exceeds the limit of ${max_bytes} bytes')
+				}
+				return err
+			}
+		}
+		.zlib {
+			zlib.decompress_with_callback(data, limit_cb, sink) or {
+				if sink.exceeded {
+					return error('decompressed data exceeds the limit of ${max_bytes} bytes')
+				}
+				return err
+			}
+		}
+		else {
+			deflate.decompress_with_callback(data, limit_cb, sink) or {
+				if sink.exceeded {
+					return error('decompressed data exceeds the limit of ${max_bytes} bytes')
+				}
+				return err
+			}
+		}
 	}
 
 	if sink.exceeded || sink.buf.len > max_bytes {

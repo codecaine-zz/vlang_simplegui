@@ -12,7 +12,7 @@ pub fn contains[T](arr []T, target T) bool {
 // Runs in O(n) for hashable element types (integers, strings, runes) and O(n²) otherwise.
 pub fn unique[T](arr []T) []T {
 	mut res := []T{cap: arr.len}
-	$if T is $int || T is string || T is rune {
+	$if T is $int || T is string || T is rune || T is bool {
 		mut seen := map[T]bool{}
 		for item in arr {
 			if item !in seen {
@@ -33,7 +33,7 @@ pub fn unique[T](arr []T) []T {
 // intersection returns elements present in both a and b, with duplicates removed.
 pub fn intersection[T](a []T, b []T) []T {
 	mut res := []T{}
-	$if T is $int || T is string || T is rune {
+	$if T is $int || T is string || T is rune || T is bool {
 		mut in_b := map[T]bool{}
 		for item in b {
 			in_b[item] = true
@@ -58,7 +58,7 @@ pub fn intersection[T](a []T, b []T) []T {
 // difference returns elements present in a that are not in b.
 pub fn difference[T](a []T, b []T) []T {
 	mut res := []T{}
-	$if T is $int || T is string || T is rune {
+	$if T is $int || T is string || T is rune || T is bool {
 		mut excluded := map[T]bool{}
 		for item in b {
 			excluded[item] = true

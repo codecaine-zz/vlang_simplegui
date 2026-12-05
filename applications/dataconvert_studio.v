@@ -250,7 +250,6 @@ fn main() {
 	println('Starting SimpleGUI - Format Converter Studio Pro (JSON / YAML / TOML / CSV / XML)...')
 
 	mut win := simplegui.new_simple_window('SimpleGUI - Format Converter Studio Pro', 1060, 940)
-	win.set_fullscreen(true)
 	win.set_spacing(8)
 	win.set_padding(16)
 

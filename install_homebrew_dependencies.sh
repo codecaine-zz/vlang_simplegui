@@ -62,16 +62,14 @@ export HOMEBREW_NO_INSTALL_CLEANUP=1
 
 brew update
 
-BUNDLE_ARGS=("bundle")
-BUNDLE_ARGS+=("--file" "$BREWFILE")
-if [[ "$INCLUDE_OPTIONAL" -eq 1 ]]; then
-  BUNDLE_ARGS+=("--file" "$OPTIONAL_BREWFILE")
-fi
-
 # Auto-confirm common Homebrew security prompts such as "Proceed with installation?".
 set +o pipefail
-yes 2>/dev/null | brew "${BUNDLE_ARGS[@]}"
+yes 2>/dev/null | brew bundle --file "$BREWFILE"
 BREW_EXIT=${PIPESTATUS[1]}
+if [[ "$BREW_EXIT" -eq 0 && "$INCLUDE_OPTIONAL" -eq 1 ]]; then
+  yes 2>/dev/null | brew bundle --file "$OPTIONAL_BREWFILE"
+  BREW_EXIT=${PIPESTATUS[1]}
+fi
 set -o pipefail
 
 if [[ "$BREW_EXIT" -ne 0 ]]; then

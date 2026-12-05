@@ -41,7 +41,17 @@ pub fn safe_join(base string, untrusted string) !string {
 	joined := os.join_path(base, ...parts)
 	if os.exists(base) {
 		real_base := os.real_path(base)
-		check_target := if os.exists(joined) { joined } else { os.dir(joined) }
+		mut check_target := joined
+		for check_target.len >= base.len && !os.exists(check_target) {
+			if os.is_link(check_target) {
+				return error('symlink escapes base directory: ${untrusted}')
+			}
+			parent := os.dir(check_target)
+			if parent == check_target {
+				break
+			}
+			check_target = parent
+		}
 		if os.exists(check_target) {
 			real_target := os.real_path(check_target)
 			if real_target != real_base && !real_target.starts_with(real_base + os.path_separator) {

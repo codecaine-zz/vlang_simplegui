@@ -220,8 +220,8 @@ pub fn (b BitSet) equals(other BitSet) bool {
 
 // is_subset_of reports whether every set bit of b is also set in other.
 pub fn (b BitSet) is_subset_of(other BitSet) bool {
-	for i in b.set_indices() {
-		if !other.get(i) {
+	for i in 0 .. b.size() {
+		if b.get(i) && !other.get(i) {
 			return false
 		}
 	}
@@ -231,8 +231,8 @@ pub fn (b BitSet) is_subset_of(other BitSet) bool {
 // difference returns bits set in b but not in other (b AND NOT other).
 pub fn (b BitSet) difference(other BitSet) BitSet {
 	mut out := b.clone()
-	for i in b.set_indices() {
-		if other.get(i) {
+	for i in 0 .. b.size() {
+		if b.get(i) && other.get(i) {
 			out.clear(i)
 		}
 	}

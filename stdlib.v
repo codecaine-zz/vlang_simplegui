@@ -480,10 +480,6 @@ pub fn (win &SimpleWindow) rand_string(length int) string {
 
 // rand_shuffle_strings shuffles/randomizes the exact order of element items within a string array.
 pub fn rand_shuffle_strings(mut arr []string) {
-	mut indices := []int{}
-	for i in 0 .. arr.len {
-		indices << i
-	}
 	// Permute elements in place
 	for i := arr.len - 1; i > 0; i-- {
 		j := rand.intn(i + 1) or { 0 }

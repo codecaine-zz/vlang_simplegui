@@ -48,6 +48,9 @@ pub fn sign_jwt(claims JWTClaims, secret string) !string {
 
 // sign_simple_token signs a simple token with subject, secret, and validity TTL in seconds.
 pub fn sign_simple_token(sub string, secret string, ttl_seconds i64) !string {
+	if ttl_seconds <= 0 {
+		return error('ttl_seconds must be positive')
+	}
 	now := time.utc().unix()
 	claims := JWTClaims{
 		sub: sub

@@ -145,6 +145,18 @@ fn write_any(mut sb strings.Builder, a json2.Any, sort_keys bool) {
 // deep_equal compares two JSON values structurally (numbers compared numerically,
 // object key order ignored).
 pub fn deep_equal(a json2.Any, b json2.Any) bool {
+	if a is i64 && b is i64 {
+		return a == b
+	}
+	if a is u64 && b is u64 {
+		return a == b
+	}
+	if a is i64 && b is u64 {
+		return a >= 0 && u64(a) == b
+	}
+	if a is u64 && b is i64 {
+		return b >= 0 && a == u64(b)
+	}
 	if na := as_number(a) {
 		nb := as_number(b) or { return false }
 		return na == nb

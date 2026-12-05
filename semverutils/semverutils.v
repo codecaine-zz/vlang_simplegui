@@ -119,14 +119,15 @@ pub fn compare(a SemVer, b SemVer) int {
 			continue
 		}
 
-		a_is_num := ap.is_pure_ascii() && ap == '${ap.int()}'
-		b_is_num := bp.is_pure_ascii() && bp == '${bp.int()}'
+		a_is_num := ap.len > 0 && ap.bytes().all(it.is_digit())
+		b_is_num := bp.len > 0 && bp.bytes().all(it.is_digit())
 
 		if a_is_num && b_is_num {
-			ai := ap.int()
-			bi := bp.int()
-			if ai != bi {
-				return if ai < bi { -1 } else { 1 }
+			if ap.len != bp.len {
+				return if ap.len < bp.len { -1 } else { 1 }
+			}
+			if ap != bp {
+				return if ap < bp { -1 } else { 1 }
 			}
 		} else if a_is_num {
 			return -1 // numeric identifiers have lower precedence than alphanumeric

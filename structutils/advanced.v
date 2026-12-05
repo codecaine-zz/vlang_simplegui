@@ -25,6 +25,9 @@ pub fn new_priority_queue[T](less fn (T, T) bool) PriorityQueue[T] {
 // push inserts an item in O(log n).
 pub fn (mut q PriorityQueue[T]) push(item T) {
 	q.data << item
+	if q.less == unsafe { nil } {
+		return
+	}
 	mut i := q.data.len - 1
 	for i > 0 {
 		p := (i - 1) / 2
@@ -43,7 +46,7 @@ pub fn (mut q PriorityQueue[T]) pop() ?T {
 	}
 	top := q.data[0]
 	last := q.data.pop()
-	if q.data.len > 0 {
+	if q.data.len > 0 && q.less != unsafe { nil } {
 		q.data[0] = last
 		mut i := 0
 		n := q.data.len

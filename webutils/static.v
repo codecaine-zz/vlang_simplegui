@@ -158,6 +158,12 @@ fn serve_file(mut c Context, path string, max_age int) ! {
 	if c.response_header('Content-Type') == '' {
 		c.set_header('Content-Type', mime_type(path))
 	}
+	if c.req.method == .head {
+		c.set_header('Content-Length', size.str())
+		c.res_body = ''
+		c.sent = true
+		return
+	}
 	c.res_body = os.read_file(path)!
 	c.sent = true
 }

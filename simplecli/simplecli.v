@@ -336,14 +336,14 @@ pub fn (mut cli SimpleCli) parse_args(raw_args []string) !&SimpleCli {
 				if def.kind == 'bool' {
 					cli.flags_val[flag_name] = 'true'
 				} else {
-					if i + 1 >= raw_args.len || raw_args[i + 1].starts_with('-') {
+					if i + 1 >= raw_args.len || is_cli_flag_token(raw_args[i + 1]) {
 						return error('Option ${arg} requires a value')
 					}
 					cli.flags_val[flag_name] = validate_flag_value(def, raw_args[i + 1])!
 					i++
 				}
 			}
-		} else if arg.starts_with('-') && arg.len > 1 {
+		} else if is_cli_flag_token(arg) {
 			short_name := arg[1..]
 			mut matched := false
 			for k, def in cli.flags_def {
@@ -352,7 +352,7 @@ pub fn (mut cli SimpleCli) parse_args(raw_args []string) !&SimpleCli {
 					if def.kind == 'bool' {
 						cli.flags_val[k] = 'true'
 					} else {
-						if i + 1 >= raw_args.len || raw_args[i + 1].starts_with('-') {
+						if i + 1 >= raw_args.len || is_cli_flag_token(raw_args[i + 1]) {
 							return error('Option ${arg} requires a value')
 						}
 						cli.flags_val[k] = validate_flag_value(def, raw_args[i + 1])!
@@ -370,6 +370,16 @@ pub fn (mut cli SimpleCli) parse_args(raw_args []string) !&SimpleCli {
 		i++
 	}
 	return cli
+}
+
+fn is_cli_flag_token(arg string) bool {
+	if !arg.starts_with('-') || arg.len <= 1 {
+		return false
+	}
+	if arg[1].is_digit() || (arg.len > 2 && arg[1] == `.` && arg[2].is_digit()) {
+		return false
+	}
+	return true
 }
 
 fn validate_flag_value(def FlagOption, value string) !string {
@@ -1297,9 +1307,12 @@ pub fn (cli &SimpleCli) prompt(question string, default_val string) string {
 
 // prompt_password prompts the user for sensitive password input (masked or standard).
 pub fn (cli &SimpleCli) prompt_password(question string) string {
-	print('${cli.yellow('?')} ${cli.bold(question)}: ')
-	os.flush()
-	return os.get_raw_line().trim_space()
+	prompt_text := '${cli.yellow('?')} ${cli.bold(question)}: '
+	return os.input_password(prompt_text) or {
+		print(prompt_text)
+		os.flush()
+		os.get_raw_line().trim_space()
+	}
 }
 
 // prompt_validated prompts the user with custom validation function and retry loop.

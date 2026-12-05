@@ -39,7 +39,7 @@ jobs:
       - name: Setup SimpleGUI Module
         run: |
           mkdir -p ~/.vmodules/simplegui
-          cp -r *.v *.m *.h *.html v.mod resources ~/.vmodules/simplegui/
+          rsync -a --exclude='.git' ./ ~/.vmodules/simplegui/
 
       - name: Run Tests
         run: VJOBS=1 v test tests/

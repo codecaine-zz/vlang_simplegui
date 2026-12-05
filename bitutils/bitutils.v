@@ -115,18 +115,20 @@ pub fn to_binary(n u64, min_bits int) string {
 	if n == 0 {
 		return '0'.repeat(if min_bits > 0 { min_bits } else { 1 })
 	}
-	mut val := n
-	mut chars := []string{}
-	for val > 0 {
-		chars << (val & 1).str()
-		val >>= 1
+	sig_bits := 64 - bits.leading_zeros_64(n)
+	total_len := if min_bits > sig_bits { min_bits } else { sig_bits }
+	mut sb := strings.new_builder(total_len)
+	for _ in 0 .. (total_len - sig_bits) {
+		sb.write_u8(`0`)
 	}
-	chars.reverse_in_place()
-	raw := chars.join('')
-	if raw.len < min_bits {
-		return strings.repeat(`0`, min_bits - raw.len) + raw
+	for i := sig_bits - 1; i >= 0; i-- {
+		if ((n >> u64(i)) & 1) == 1 {
+			sb.write_u8(`1`)
+		} else {
+			sb.write_u8(`0`)
+		}
 	}
-	return raw
+	return sb.str()
 }
 
 // from_binary parses a binary string into a u64 integer.
@@ -136,7 +138,7 @@ pub fn from_binary(s string) !u64 {
 
 // has_flag checks if specific flag bits are set in flags.
 pub fn has_flag(flags u64, flag u64) bool {
-	return (flags & flag) == flag
+	return flag != 0 && (flags & flag) == flag
 }
 
 // set_flag sets the given flag bits on flags and returns the new value.

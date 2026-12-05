@@ -94,15 +94,15 @@ pub fn exec_safe_input(bin string, args []string, stdin_text string) os.Result {
 
 // sanitize_filename strips path traversal sequences and dangerous shell metacharacters from user-provided file names.
 pub fn sanitize_filename(name string) string {
-	mut s := name.replace('\x00', '').replace('\r', '_').replace('\n', '_')
+	mut s := name.replace('\x00', '').replace('\r', '_').replace('\n', '_').replace('\t', '_')
 	s = s.replace('/', '_').replace('\\', '_').replace(':', '_')
 	s = s.replace(';', '_').replace('&', '_').replace('|', '_').replace('`', '_').replace('$', '_')
 	s = s.replace('(', '_').replace(')', '_').replace('"', '_').replace("'", '_')
-	s = s.replace('<', '_').replace('>', '_').replace('*', '_').replace('?', '_')
-	for s.contains('..') {
-		s = s.replace('..', '_')
+	s = s.replace('<', '_').replace('>', '_').replace('*', '_').replace('?', '_').trim_space()
+	if s == '.' || s == '..' {
+		return '_'.repeat(s.len)
 	}
-	return s.trim_space()
+	return s
 }
 
 // validate_path ensures that target path stays strictly inside base_dir to prevent directory traversal attacks.

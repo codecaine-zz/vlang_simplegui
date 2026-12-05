@@ -145,16 +145,17 @@ fn ensure_icon_icns(icon_name string, cache_dir string) string {
 	if icon_name == '' {
 		return ''
 	}
+	root_dir := os.dir(os.real_path(@FILE))
 
 	src_png := if os.is_abs_path(icon_name) {
 		icon_name
 	} else {
-		os.join_path(os.getwd(), 'resources', icon_name)
+		os.join_path(root_dir, 'resources', icon_name)
 	}
 
 	if !os.exists(src_png) {
-		fallback_png := os.join_path(os.getwd(), 'resources', 'icon.png')
-		if !os.exists(fallback_png) {
+		fallback_png := os.join_path(root_dir, 'resources', 'icon.png')
+		if !os.exists(fallback_png) || icon_name == 'icon.png' {
 			return ''
 		}
 		return ensure_icon_icns('icon.png', cache_dir)
@@ -206,7 +207,7 @@ fn compile_app(t Task, cached_icns_path string) TaskResult {
 		out_bin := os.join_path(t.out_dir, t.app_id)
 		mut cmd := 'v '
 		if t.is_prod {
-			cmd += '-prod -gc none '
+			cmd += '-prod '
 		}
 		cmd += '${os.quoted_path(t.src_path)} -o ${os.quoted_path(out_bin)}'
 
@@ -318,7 +319,7 @@ fn compile_app(t Task, cached_icns_path string) TaskResult {
 	target_bin := os.join_path(macos_dir, t.app_id)
 	mut cmd := 'v '
 	if t.is_prod {
-		cmd += '-prod -gc none '
+		cmd += '-prod '
 	}
 	cmd += '${os.quoted_path(t.src_path)} -o ${os.quoted_path(target_bin)}'
 
@@ -374,7 +375,18 @@ fn main() {
 	mut i := 1
 	for i < os.args.len {
 		arg := os.args[i]
-		if arg == '-prod' || arg == '--prod' {
+		if arg == '-h' || arg == '--help' {
+			println('Usage: ./compile_apps.vsh [options] [filter]')
+			println('Options:')
+			println('  -prod, --prod          Build with -prod optimizations')
+			println('  --raw, --bin-only      Output CLI binaries instead of .app bundles')
+			println('  -j, --jobs <N>         Number of parallel build jobs (default: 6)')
+			println('  -o, --out <dir>        Output directory (default: bin)')
+			println('  -c, --check-deps       Check Homebrew dependencies before building')
+			println('  -i, --install-deps     Install Homebrew dependencies before building')
+			println('  -h, --help             Show this help message')
+			exit(0)
+		} else if arg == '-prod' || arg == '--prod' {
 			is_prod = true
 		} else if arg == '--raw' || arg == '--bin-only' {
 			bin_only = true
@@ -422,7 +434,7 @@ fn main() {
 		}
 	}
 
-	cwd := os.getwd()
+	cwd := os.dir(os.real_path(@FILE))
 	app_dir := os.join_path(cwd, 'applications')
 	out_dir := if os.is_abs_path(out_dir_arg) {
 		out_dir_arg
@@ -497,7 +509,7 @@ fn main() {
 			index:        idx + 1
 			total:        app_files.len
 			app_id:       raw_id
-			src_path:     os.join_path('applications', f)
+			src_path:     os.join_path(app_dir, f)
 			out_dir:      out_dir
 			display_name: config.display_name
 			icon_file:    config.icon_file

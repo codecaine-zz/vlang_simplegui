@@ -105,6 +105,8 @@ fn C.window_set_control_font_bold_by_name(&WindowInfo, &u8, int)
 
 fn C.window_set_control_font_name_by_name(&WindowInfo, &u8, &u8)
 
+fn C.window_set_control_icon_by_name(&WindowInfo, &u8, &u8)
+
 fn C.window_show_choice_dialog(&WindowInfo, &u8, &u8, &&u8, int) int
 
 fn C.window_add_context_menu_item(&WindowInfo, &u8, &u8, &u8)
@@ -1436,6 +1438,124 @@ fn C.window_add_color_wheel_control(&WindowInfo, &u8, &u8, &u8, int) voidptr
 fn C.window_set_color_wheel_hex(&WindowInfo, &u8, &u8)
 fn C.window_get_color_wheel_hex(&WindowInfo, &u8) &char
 
+// 46. Before / After Image & Render Pass Split Comparison Slider
+fn C.window_add_image_compare_slider_control(&WindowInfo, &u8, &u8, &u8, f64, int) voidptr
+fn C.window_set_image_compare_split(&WindowInfo, &u8, f64)
+fn C.window_get_image_compare_split(&WindowInfo, &u8) f64
+
+// 47. Native CoreImage / Matrix QR Code & Barcode Generator
+fn C.window_add_qr_code_control(&WindowInfo, &u8, &u8, &u8, int) voidptr
+fn C.window_set_qr_code_payload(&WindowInfo, &u8, &u8, &u8)
+fn C.window_get_qr_code_payload(&WindowInfo, &u8) &char
+
+// 48. Rich Text WYSIWYG Formatting Editor
+fn C.window_add_rich_text_editor_control(&WindowInfo, &u8, &u8, &u8, int) voidptr
+fn C.window_set_rich_text_content(&WindowInfo, &u8, &u8)
+fn C.window_get_rich_text_content(&WindowInfo, &u8) &char
+
+// 49. Multi-Select Dropdown & Removable Pill Tag Selector
+fn C.window_add_multi_select_control(&WindowInfo, &u8, &u8, &&u8, int, &&u8, int) voidptr
+fn C.window_set_multi_select_items(&WindowInfo, &u8, &&u8, int)
+fn C.window_get_multi_select_items(&WindowInfo, &u8) &char
+
+// 50. File Upload & Transfer Queue Manager
+fn C.window_add_file_upload_list_control(&WindowInfo, &u8, &u8, &&u8, &int, int, int) voidptr
+fn C.window_set_file_upload_progress(&WindowInfo, &u8, int, int)
+fn C.window_get_file_upload_count(&WindowInfo, &u8) int
+
+// 51. 3D Coverflow & Multi-Card Hero Carousel
+fn C.window_add_carousel_control(&WindowInfo, &u8, &&u8, &&u8, &&u8, int, int, int) voidptr
+fn C.window_set_carousel_index(&WindowInfo, &u8, int)
+fn C.window_get_carousel_index(&WindowInfo, &u8) int
+
+// 52. Squarified Hierarchical Treemap Chart
+fn C.window_add_treemap_chart_control(&WindowInfo, &u8, &u8, &&u8, &f64, &&u8, int, int) voidptr
+fn C.window_set_treemap_chart_data(&WindowInfo, &u8, &&u8, &f64, int)
+fn C.window_get_treemap_selected(&WindowInfo, &u8) int
+
+// 53. Statistical Box-and-Whisker & Percentile Distribution Chart
+fn C.window_add_box_plot_chart_control(&WindowInfo, &u8, &u8, &&u8, &f64, &f64, &f64, &f64, &f64, int, int) voidptr
+fn C.window_set_box_plot_medians(&WindowInfo, &u8, &f64, int)
+
+// 54. 2x2 Strategic Quadrant & Bubble Matrix Chart
+fn C.window_add_quadrant_chart_control(&WindowInfo, &u8, &u8, &u8, &u8, &&u8, &f64, &f64, int, int) voidptr
+fn C.window_set_quadrant_chart_points(&WindowInfo, &u8, &f64, &f64, int)
+
+// 55. Interactive CPU & Memory Stack Profiler Flame Graph
+fn C.window_add_flame_graph_control(&WindowInfo, &u8, &u8, &&u8, &f64, &int, int, int) voidptr
+fn C.window_set_flame_graph_selected(&WindowInfo, &u8, int)
+fn C.window_get_flame_graph_selected(&WindowInfo, &u8) int
+
+// 56. Multi-Track Video NLE & Keyframe Animation Timeline
+fn C.window_add_video_timeline_control(&WindowInfo, &u8, &u8, f64, f64, &&u8, int, int) voidptr
+fn C.window_set_video_timeline_playhead(&WindowInfo, &u8, f64)
+fn C.window_get_video_timeline_playhead(&WindowInfo, &u8) f64
+
+// 57. Interactive Cubic Bézier Easing & RGB Grading Curve Editor
+fn C.window_add_curve_editor_control(&WindowInfo, &u8, &u8, f64, f64, f64, f64, int) voidptr
+fn C.window_set_curve_editor_points(&WindowInfo, &u8, f64, f64, f64, f64)
+fn C.window_get_curve_editor_css(&WindowInfo, &u8) &char
+
+// 58. Pro Audio DAW Multi-Channel Mixing Console & Motorized Faders
+fn C.window_add_mixer_channel_strip_control(&WindowInfo, &u8, &u8, &&u8, &f64, int, int) voidptr
+fn C.window_set_mixer_channel_levels(&WindowInfo, &u8, &f64, int)
+fn C.window_get_mixer_channel_level(&WindowInfo, &u8, int) f64
+
+// 59. Real-Time Scrolling FFT Waterfall Spectrogram & RTA Analyzer
+fn C.window_add_spectrogram_control(&WindowInfo, &u8, &u8, &u8, f64, int) voidptr
+fn C.window_set_spectrogram_params(&WindowInfo, &u8, &u8, f64)
+fn C.window_get_spectrogram_peak_freq(&WindowInfo, &u8) f64
+
+// 60. Aerospace 3D Artificial Horizon, Pitch/Roll Gyroscope & Avionics HUD
+fn C.window_add_attitude_indicator_control(&WindowInfo, &u8, &u8, f64, f64, f64, int) voidptr
+fn C.window_set_attitude_telemetry(&WindowInfo, &u8, f64, f64, f64)
+fn C.window_get_attitude_pitch(&WindowInfo, &u8) f64
+fn C.window_get_attitude_roll(&WindowInfo, &u8) f64
+
+// 61. Weekly Time-Slot Calendar & Appointment Schedule Grid
+fn C.window_add_schedule_planner_control(&WindowInfo, &u8, &u8, &&u8, int, &&u8, int, int) voidptr
+fn C.window_set_schedule_events(&WindowInfo, &u8, &&u8, int)
+fn C.window_get_schedule_selected_slot(&WindowInfo, &u8) int
+
+// 62. Interactive Hierarchical Mind Map & Org Chart Canvas
+fn C.window_add_mind_map_control(&WindowInfo, &u8, &u8, &&u8, int, int) voidptr
+fn C.window_set_mind_map_root(&WindowInfo, &u8, &u8, &&u8, int)
+fn C.window_get_mind_map_selected(&WindowInfo, &u8) int
+
+// 63. Database Entity-Relationship (ER) Schema Diagram Designer
+fn C.window_add_er_diagram_control(&WindowInfo, &u8, &u8, &&u8, &&u8, int, int) voidptr
+fn C.window_set_er_diagram_tables(&WindowInfo, &u8, &&u8, &&u8, int)
+fn C.window_get_er_diagram_selected(&WindowInfo, &u8) int
+
+// 64. Visual Boolean Filter & SQL Rule Query Builder
+fn C.window_add_query_builder_control(&WindowInfo, &u8, &u8, &u8, &&u8, int, int) voidptr
+fn C.window_set_query_builder_rules(&WindowInfo, &u8, &u8, &&u8, int)
+fn C.window_get_query_builder_sql(&WindowInfo, &u8) &char
+
+// 65. Global Vector World Map, CDN Latency & Cyber Packet Arc Telemetry
+fn C.window_add_world_map_traffic_control(&WindowInfo, &u8, &u8, &u8, int, f64, int) voidptr
+fn C.window_set_world_map_telemetry(&WindowInfo, &u8, &u8, int, f64)
+fn C.window_get_world_map_region(&WindowInfo, &u8) &char
+
+// 66. Dual-Stick Robotics Teleop & Gamepad Telemetry Controller
+fn C.window_add_gamepad_controller_control(&WindowInfo, &u8, &u8, f64, f64, f64, f64, int, int) voidptr
+fn C.window_set_gamepad_state(&WindowInfo, &u8, f64, f64, f64, f64, int)
+fn C.window_get_gamepad_buttons(&WindowInfo, &u8) int
+
+// 67. Silicon Die Core Utilization & Thermal Topology Map
+fn C.window_add_cpu_core_map_control(&WindowInfo, &u8, &u8, int, int, f64, int) voidptr
+fn C.window_set_cpu_core_map_telemetry(&WindowInfo, &u8, int, f64)
+fn C.window_get_cpu_core_map_load(&WindowInfo, &u8) int
+
+// 68. Interactive 8-Sector Pie / Radial Command Menu
+fn C.window_add_radial_menu_control(&WindowInfo, &u8, &u8, &&u8, int, int, int) voidptr
+fn C.window_set_radial_menu_selected(&WindowInfo, &u8, int)
+fn C.window_get_radial_menu_selected(&WindowInfo, &u8) int
+
+// 69. Cross-Tabulation Pivot Table & Aggregation Matrix
+fn C.window_add_pivot_table_control(&WindowInfo, &u8, &u8, &&u8, int, &&u8, int, &f64, int) voidptr
+fn C.window_set_pivot_table_values(&WindowInfo, &u8, &f64, int)
+
 // new_simple_window creates and initializes a new native SimpleWindow instance with the specified title, width, and height.
 pub fn new_simple_window(title string, width int, height int) &SimpleWindow {
 	mut win := &SimpleWindow{
@@ -1484,9 +1604,9 @@ fn (win &SimpleWindow) ensure_window() {
 	if win.window_info == unsafe { nil } {
 		params := WindowParams{
 			title:                        win.title.str
+			win_ptr:                      win
 			width:                        win.width
 			height:                       win.height
-			win_ptr:                      win
 			padding:                      win.padding
 			spacing:                      win.spacing
 			always_on_top:                if win.always_on_top { 1 } else { 0 }
@@ -2279,10 +2399,14 @@ pub fn (win &SimpleWindow) configure(callback fn (mut cfg WindowConfig)) &Simple
 	win.set_movable_by_window_background(cfg.movable_by_window_background)
 	win.set_titlebar_visible(cfg.titlebar_visible)
 	win.set_title_visible(cfg.title_visible)
-	unsafe {
-		mut w := &SimpleWindow(win)
-		w.width = cfg.width
-		w.height = cfg.height
+	if cfg.width > 0 && cfg.height > 0 && (cfg.width != win.width || cfg.height != win.height) {
+		win.set_size(cfg.width, cfg.height)
+	} else {
+		unsafe {
+			mut w := &SimpleWindow(win)
+			w.width = cfg.width
+			w.height = cfg.height
+		}
 	}
 	return win
 }
@@ -4142,12 +4266,14 @@ pub fn (win &SimpleWindow) show_window() &SimpleWindow {
 }
 
 fn vlang_main_thread_dispatcher(ctx voidptr) {
+	if ctx == unsafe { nil } {
+		return
+	}
 	mut data := unsafe { &MainThreadCallback(ctx) }
 	cb := data.cb
 	mut win := data.win
-	cb(mut win)
-	unsafe {
-		free(data)
+	if cb != unsafe { nil } {
+		cb(mut win)
 	}
 }
 

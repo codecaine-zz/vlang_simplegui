@@ -15,6 +15,17 @@ fn check_bin(name string, fallbacks []string) (bool, string) {
 	return false, 'Not found'
 }
 
+fn launch_studio_app(app_path string) {
+	stem := os.file_name(app_path).all_before_last('.v')
+	repo_root := os.dir(os.dir(app_path))
+	bin_candidate := os.join_path(repo_root, 'bin', stem)
+	if os.is_executable(bin_candidate) {
+		simplegui.exec_safe(bin_candidate, [])
+		return
+	}
+	simplegui.exec_safe('v', ['run', app_path])
+}
+
 fn main() {
 	println('Starting SimpleGUI - Media & Data Studio Hub (Async Non-Blocking Engine)...')
 
@@ -251,7 +262,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'app_bundler_studio.v')
 		w.append_console('hub_log', '📦 Launching App Bundler Studio in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('App Bundler Studio launched!')
 	})
@@ -261,7 +272,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'text_editor.v')
 		w.append_console('hub_log', '📝 Launching Text Editor Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Text Editor Pro launched!')
 	})
@@ -271,7 +282,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'task_manager.v')
 		w.append_console('hub_log', '⚡ Launching Task Manager Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Task Manager Pro launched!')
 	})
@@ -281,7 +292,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'sed_studio.v')
 		w.append_console('hub_log', '📝 Launching Sed Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Sed Studio Pro launched!')
 	})
@@ -291,7 +302,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'ouch_studio.v')
 		w.append_console('hub_log', '📦 Launching Ouch Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Ouch Studio Pro launched!')
 	})
@@ -301,7 +312,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'cut_studio.v')
 		w.append_console('hub_log', '✂️ Launching Cut Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Cut Studio Pro launched!')
 	})
@@ -311,7 +322,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'tr_studio.v')
 		w.append_console('hub_log', '🔄 Launching TR Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('TR Studio Pro launched!')
 	})
@@ -321,7 +332,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'rg_studio.v')
 		w.append_console('hub_log', '🔍 Launching RG Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('RG Studio Pro launched!')
 	})
@@ -331,7 +342,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'fd_studio.v')
 		w.append_console('hub_log', '⚡ Launching FD Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('FD Studio Pro launched!')
 	})
@@ -341,7 +352,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'find_studio.v')
 		w.append_console('hub_log', '📂 Launching Find Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Find Studio Pro launched!')
 	})
@@ -351,7 +362,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'rip_studio.v')
 		w.append_console('hub_log', '⚰️ Launching Rip Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Rip Studio Pro launched!')
 	})
@@ -361,7 +372,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'watchexec_studio.v')
 		w.append_console('hub_log', '⚡ Launching Watchexec Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Watchexec Studio Pro launched!')
 	})
@@ -371,7 +382,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'omnitool_studio.v')
 		w.append_console('hub_log', '🛠️ Launching Omnitool Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Omnitool Studio Pro launched!')
 	})
@@ -381,7 +392,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'ifconfig_studio.v')
 		w.append_console('hub_log', '🌐 Launching IFConfig Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('IFConfig Studio Pro launched!')
 	})
@@ -391,7 +402,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'qalc_studio.v')
 		w.append_console('hub_log', '🧮 Launching Qalc Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Qalc Studio Pro launched!')
 	})
@@ -401,7 +412,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'numbat_studio.v')
 		w.append_console('hub_log', '⚡ Launching Numbat Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Numbat Studio Pro launched!')
 	})
@@ -411,7 +422,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'kalker_studio.v')
 		w.append_console('hub_log', '📐 Launching Kalker Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Kalker Studio Pro launched!')
 	})
@@ -421,7 +432,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'statistics_studio.v')
 		w.append_console('hub_log', '📊 Launching Statistics Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Statistics Studio Pro launched!')
 	})
@@ -432,7 +443,7 @@ fn main() {
 		w.append_console('hub_log',
 			"🧮 Launching Programmer's Calculator Pro in background...\n", 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast("Programmer's Calculator Pro launched!")
 	})
@@ -442,7 +453,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'graph_studio.v')
 		w.append_console('hub_log', '📈 Launching Graph Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Graph Studio Pro launched!')
 	})
@@ -452,7 +463,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'ffmpeg_studio.v')
 		w.append_console('hub_log', '🎬 Launching FFmpeg Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('FFmpeg Studio Pro launched!')
 	})
@@ -462,7 +473,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'imagemagick_studio.v')
 		w.append_console('hub_log', '🎨 Launching ImageMagick Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('ImageMagick Studio Pro launched!')
 	})
@@ -472,7 +483,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'gawk_studio.v')
 		w.append_console('hub_log', '⚡ Launching GAWK Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('GAWK Studio Pro launched!')
 	})
@@ -482,7 +493,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'sd_studio.v')
 		w.append_console('hub_log', '🔍 Launching SD Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('SD Studio Pro launched!')
 	})
@@ -492,7 +503,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'say_studio.v')
 		w.append_console('hub_log', '🗣️ Launching Say Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Say Studio Pro launched!')
 	})
@@ -502,7 +513,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'subfinder_studio.v')
 		w.append_console('hub_log', '🌐 Launching Subfinder Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Subfinder Studio Pro launched!')
 	})
@@ -512,7 +523,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'yt_dlp_studio.v')
 		w.append_console('hub_log', '🎬 Launching yt-dlp Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('yt-dlp Studio Pro launched!')
 	})
@@ -522,7 +533,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'wget2_studio.v')
 		w.append_console('hub_log', '⚡ Launching Wget2 Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Wget2 Studio Pro launched!')
 	})
@@ -532,7 +543,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'pandoc_studio.v')
 		w.append_console('hub_log', '📄 Launching Pandoc Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Pandoc Studio Pro launched!')
 	})
@@ -542,7 +553,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'api_studio.v')
 		w.append_console('hub_log', '🚀 Launching API Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('API Studio Pro launched!')
 	})
@@ -552,7 +563,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'nmap_studio.v')
 		w.append_console('hub_log', '🛡️ Launching Nmap Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Nmap Studio Pro launched!')
 	})
@@ -562,7 +573,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'dns_studio.v')
 		w.append_console('hub_log', '🌐 Launching DNS & SSL Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('DNS & SSL Studio Pro launched!')
 	})
@@ -572,7 +583,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'recon_studio.v')
 		w.append_console('hub_log', '🕵️ Launching Recon Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Recon Studio Pro launched!')
 	})
@@ -582,7 +593,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'crypto_studio.v')
 		w.append_console('hub_log', '🔐 Launching Crypto & Hash Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Crypto & Hash Studio Pro launched!')
 	})
@@ -592,7 +603,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'jq_studio.v')
 		w.append_console('hub_log', '🧩 Launching JQ Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('JQ Studio Pro launched!')
 	})
@@ -602,7 +613,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'dataconvert_studio.v')
 		w.append_console('hub_log', '🔄 Launching Format Converter Studio in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Format Converter Studio launched!')
 	})
@@ -612,7 +623,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'sqlite_studio.v')
 		w.append_console('hub_log', '🗄️ Launching SQLite Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('SQLite Studio Pro launched!')
 	})
@@ -622,7 +633,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'regex_studio.v')
 		w.append_console('hub_log', '🎯 Launching Regex Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Regex Studio Pro launched!')
 	})
@@ -632,7 +643,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'exif_studio.v')
 		w.append_console('hub_log', '🔍 Launching ExifTool Studio Pro in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('ExifTool Studio Pro launched!')
 	})
@@ -642,7 +653,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'ocr_studio.v')
 		w.append_console('hub_log', '👁️ Launching Tesseract OCR Studio in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Tesseract OCR Studio launched!')
 	})
@@ -652,7 +663,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'audiotag_studio.v')
 		w.append_console('hub_log', '🎵 Launching Audio Tag Studio in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Audio Tag Studio launched!')
 	})
@@ -662,7 +673,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'dot_studio.v')
 		w.append_console('hub_log', '📊 Launching Graphviz Studio in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Graphviz Studio launched!')
 	})
@@ -672,7 +683,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'brew_studio.v')
 		w.append_console('hub_log', '🍺 Launching Homebrew Studio in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Homebrew Studio launched!')
 	})
@@ -682,7 +693,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'docker_studio.v')
 		w.append_console('hub_log', '🐳 Launching Docker Studio in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Docker Studio launched!')
 	})
@@ -692,7 +703,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'disk_studio.v')
 		w.append_console('hub_log', '💾 Launching Disk Space Studio in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Disk Space Studio launched!')
 	})
@@ -702,7 +713,7 @@ fn main() {
 		app_path := os.join_path(os.dir(@FILE), 'launchd_studio.v')
 		w.append_console('hub_log', '⏰ Launching Launchd & Cron Studio in background...\n', 1)
 		go fn [app_path] () {
-			simplegui.exec_safe('v', ['run', app_path])
+			launch_studio_app(app_path)
 		}()
 		w.toast('Launchd & Cron Studio launched!')
 	})

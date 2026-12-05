@@ -2281,3 +2281,485 @@ fn test_god_mode_controls_sfx_and_webview_rad_studio() {
 	wv_v_code := simplegui.generate_webview_v_code(house_spec)
 	assert wv_v_code.contains('import webview')
 }
+
+fn test_24_missing_controls_and_form_rows() {
+	mut win := simplegui.SimpleWindow{}
+
+	// 46. Image Compare Slider
+	win.add_image_compare_slider('cmp_slider', 'RAW SDR', 'HDR MASTER', 52.0, 140)
+	assert win.has_control('cmp_slider')
+	assert win.get_image_compare_split('cmp_slider') == 52.0
+	win.set_image_compare_split('cmp_slider', 68.5)
+	assert win.get_image_compare_split('cmp_slider') == 68.5
+	win.image_compare_slider('Before', 'After', 50.0, 130)
+
+	// 47. QR Code
+	win.add_qr_code('qr_1', 'https://vlang.io', 'SCAN QR', 150)
+	assert win.has_control('qr_1')
+	assert win.get_qr_code_payload('qr_1') == 'https://vlang.io'
+	win.set_qr_code_payload('qr_1', 'https://github.com/vlang/v', 'GITHUB')
+	assert win.get_qr_code_payload('qr_1') == 'https://github.com/vlang/v'
+	win.qr_code('simplegui://pair', 'PAIR', 140)
+
+	// 48. Rich Text Editor
+	win.add_rich_text_editor('rte_1', 'ReleaseNotes.md', 'SimpleGUI v2.5 ships 24 new controls.',
+		150)
+	assert win.has_control('rte_1')
+	assert win.get_rich_text_content('rte_1').contains('24 new controls')
+	win.set_rich_text_content('rte_1', 'Updated rich text content.')
+	assert win.get_rich_text_content('rte_1') == 'Updated rich text content.'
+	win.rich_text_editor('Notes.md', 'Draft', 130)
+
+	// 49. Multi-Select Checkable Tag Box
+	win.add_multi_select('ms_1', 'Targets', ['macOS', 'Metal', 'WebGPU', 'CoreAudio'],
+		['macOS', 'Metal'])
+	assert win.has_control('ms_1')
+	sel_ms := win.get_multi_select_items('ms_1')
+	assert sel_ms.len == 2
+	assert 'macOS' in sel_ms
+	win.set_multi_select_items('ms_1', ['macOS', 'Metal', 'WebGPU'])
+	assert win.get_multi_select_items('ms_1').len == 3
+	win.multi_select('Tags', ['A', 'B', 'C'], ['A'])
+
+	// 50. File Upload List
+	win.add_file_upload_list('uploads_1', 'Asset Upload Queue', [
+		'shader_pack.metal',
+		'telemetry.parquet',
+		'audio_stems.wav',
+	], ['4.2 MB', '18.6 MB', '42.0 MB'], [100.0, 68.0, 24.0], 150)
+	assert win.has_control('uploads_1')
+	assert win.get_file_upload_count('uploads_1') == 3
+	win.set_file_upload_progress('uploads_1', 1, 95.0)
+	win.file_upload_list('Quick Queue', ['a.zip'], ['1.2 MB'], [50.0], 120)
+
+	// 51. 3D Carousel
+	win.add_carousel('car_1', ['4D Shaders', 'Audio DAW', 'Avionics HUD'], [
+		'Real-Time Raymarch',
+		'Multi-Track Console',
+		'NavBall Telemetry',
+	], ['#ec4899', '#38bdf8', '#22c55e'], 1, 155)
+	assert win.has_control('car_1')
+	assert win.get_carousel_index('car_1') == 1
+	win.set_carousel_index('car_1', 2)
+	assert win.get_carousel_index('car_1') == 2
+	win.carousel(['Slide 1', 'Slide 2'], ['Sub 1', 'Sub 2'], ['#6366f1', '#10b981'],
+		0, 140)
+
+	// 52. Treemap Chart
+	win.add_treemap_chart('tmap_1', 'GPU Memory Footprint', [
+		'Shaders',
+		'Textures',
+		'Audio Buffers',
+		'UI Atlas',
+	], [42.0, 31.0, 16.0, 11.0], ['#3b82f6', '#8b5cf6', '#ec4899', '#10b981'], 155)
+	assert win.has_control('tmap_1')
+	assert win.get_treemap_selected('tmap_1') == 'Shaders'
+	win.set_treemap_chart_data('tmap_1', ['Compute', 'Render'], [60.0, 40.0])
+	assert win.get_treemap_selected('tmap_1') == 'Compute'
+	win.treemap_chart('Quick Treemap', ['A', 'B'], [70.0, 30.0], ['#3b82f6', '#10b981'],
+		130)
+
+	// 53. Box Plot Chart
+	win.add_box_plot_chart('box_1', 'Frame Time Distribution (ms)', [
+		simplegui.BoxPlotSeries{
+			label:  'US-East'
+			min:    4.0
+			q1:     8.0
+			median: 11.5
+			q3:     15.0
+			max:    22.0
+		},
+		simplegui.BoxPlotSeries{
+			label:  'EU-West'
+			min:    6.0
+			q1:     10.0
+			median: 14.0
+			q3:     19.0
+			max:    28.0
+		},
+	], 155)
+	assert win.has_control('box_1')
+	win.set_box_plot_medians('box_1', [10.2, 13.4])
+	win.box_plot_chart('Quick BoxPlot', [
+		simplegui.BoxPlotSeries{
+			label:  'A'
+			min:    1.0
+			q1:     2.0
+			median: 3.0
+			q3:     4.0
+			max:    5.0
+		},
+	], 130)
+
+	// 54. Quadrant Chart
+	win.add_quadrant_chart('quad_1', 'Magic Matrix', 'Completeness of Vision', 'Ability to Execute',
+		[
+			simplegui.QuadrantPoint{
+				label:  'SimpleGUI'
+				x_pct:  88.0
+				y_pct:  92.0
+				radius: 11.0
+				color:  '#22c55e'
+			},
+			simplegui.QuadrantPoint{
+				label:  'Legacy UI'
+				x_pct:  35.0
+				y_pct:  42.0
+				radius: 8.0
+				color:  '#f59e0b'
+			},
+		], 170)
+	assert win.has_control('quad_1')
+	win.set_quadrant_chart_points('quad_1', [92.0, 40.0], [95.0, 45.0])
+	win.quadrant_chart('Quick Quadrant', 'X', 'Y', [
+		simplegui.QuadrantPoint{
+			label: 'Node'
+			x_pct: 75.0
+			y_pct: 80.0
+		},
+	], 140)
+
+	// 55. Flame Graph
+	win.add_flame_graph('flame_1', 'CPU Call Stack Profiler', [
+		simplegui.FlameSpan{
+			label:     'root::main_loop()'
+			level:     0
+			start_pct: 0.0
+			width_pct: 100.0
+			color:     '#ea580c'
+		},
+		simplegui.FlameSpan{
+			label:     'render::draw_controls()'
+			level:     1
+			start_pct: 4.0
+			width_pct: 64.0
+			color:     '#f97316'
+		},
+		simplegui.FlameSpan{
+			label:     'audio::synth_step()'
+			level:     1
+			start_pct: 70.0
+			width_pct: 26.0
+			color:     '#eab308'
+		},
+	], 155)
+	assert win.has_control('flame_1')
+	assert win.get_flame_graph_selected('flame_1') == 'root::main_loop()'
+	win.set_flame_graph_selected('flame_1', 'render::draw_controls()')
+	assert win.get_flame_graph_selected('flame_1') == 'render::draw_controls()'
+	win.flame_graph('Quick Flame', [
+		simplegui.FlameSpan{
+			label:     'main()'
+			level:     0
+			start_pct: 0.0
+			width_pct: 100.0
+		},
+	], 130)
+
+	// 56. Video Timeline
+	win.add_video_timeline('vtl_1', '4K HDR Master Sequence', [
+		'V1 · Camera A (ProRes 4444)',
+		'V2 · 4D Shader Overlay',
+		'A1 · Dolby Atmos Stem',
+	], 38.5, 120.0, 150)
+	assert win.has_control('vtl_1')
+	assert win.get_video_timeline_playhead('vtl_1') == 38.5
+	win.set_video_timeline_playhead('vtl_1', 64.0)
+	assert win.get_video_timeline_playhead('vtl_1') == 64.0
+	win.video_timeline('Quick Timeline', ['Track 1', 'Track 2'], 20.0, 60.0, 130)
+
+	// 57. Curve Editor
+	win.add_curve_editor('curve_1', 'Cubic Bezier & LUT Grading', 0.25, 0.85, 0.75, 0.15,
+		165)
+	assert win.has_control('curve_1')
+	assert win.get_curve_editor_css('curve_1') == 'cubic-bezier(0.25, 0.85, 0.75, 0.15)'
+	win.set_curve_editor_points('curve_1', 0.42, 0.0, 0.58, 1.0)
+	assert win.get_curve_editor_css('curve_1') == 'cubic-bezier(0.42, 0.00, 0.58, 1.00)'
+	win.curve_editor('Quick Curve', 0.2, 0.8, 0.8, 0.2, 145)
+
+	// 58. Mixer Channel Strip
+	win.add_mixer_channel_strip('mixer_1', 'DAW Mixing Console', [
+		'SYNTH',
+		'DRUMS',
+		'BASS',
+		'VOX',
+		'MASTER',
+	], [82.0, 76.0, 71.0, 68.0, 88.0], [-0.25, 0.15, 0.0, -0.1, 0.0], 175)
+	assert win.has_control('mixer_1')
+	assert win.get_mixer_channel_level('mixer_1', 0) == 82.0
+	win.set_mixer_channel_levels('mixer_1', [90.0, 80.0, 75.0, 70.0, 92.0])
+	assert win.get_mixer_channel_level('mixer_1', 0) == 90.0
+	win.mixer_channel_strip('Sub Mixer', ['CH1', 'CH2'], [75.0, 75.0], [0.0, 0.0], 150)
+
+	// 59. Spectrogram
+	win.add_spectrogram('spec_1', 'Waterfall FFT Spectrogram', 'magma', 2400.0, 20000.0,
+		150)
+	assert win.has_control('spec_1')
+	assert win.get_spectrogram_peak_freq('spec_1') == 2400.0
+	win.set_spectrogram_params('spec_1', 'viridis', 5800.0, 24000.0)
+	assert win.get_spectrogram_peak_freq('spec_1') == 5800.0
+	win.spectrogram('RF Waterfall', 'cyber', 1200.0, 10000.0, 130)
+
+	// 60. Attitude Indicator
+	win.add_attitude_indicator('adi_1', 'AVIONICS NAVBALL', 7.5, -12.0, 284.0, 36500.0,
+		175)
+	assert win.has_control('adi_1')
+	p0, r0 := win.get_attitude_pitch_roll('adi_1')
+	assert p0 == 7.5
+	assert r0 == -12.0
+	win.set_attitude_telemetry('adi_1', 12.0, 5.5, 310.0, 38000.0)
+	p1, r1 := win.get_attitude_pitch_roll('adi_1')
+	assert p1 == 12.0
+	assert r1 == 5.5
+	win.attitude_indicator('Quick ADI', 0.0, 0.0, 180.0, 10000.0, 150)
+
+	// 61. Schedule Planner
+	win.add_schedule_planner('sched_1', 'Engineering Sprint Time-Blocking', [
+		simplegui.ScheduleEvent{
+			title:      'Architecture Sync'
+			day_index:  0
+			start_hour: 9.0
+			duration_h: 2.0
+			color:      '#6366f1'
+		},
+		simplegui.ScheduleEvent{
+			title:      'Shader Tuning'
+			day_index:  2
+			start_hour: 11.0
+			duration_h: 3.0
+			color:      '#ec4899'
+		},
+	], 175)
+	assert win.has_control('sched_1')
+	assert win.get_schedule_selected_slot('sched_1') == 'Architecture Sync'
+	win.set_schedule_events('sched_1', [
+		simplegui.ScheduleEvent{
+			title:      'Release Ship'
+			day_index:  4
+			start_hour: 14.0
+			duration_h: 2.0
+			color:      '#10b981'
+		},
+	])
+	assert win.get_schedule_selected_slot('sched_1') == 'Release Ship'
+	win.schedule_planner('Quick Schedule', [
+		simplegui.ScheduleEvent{
+			title:      'Standup'
+			day_index:  0
+			start_hour: 9.0
+			duration_h: 1.0
+		},
+	], 150)
+
+	// 62. Mind Map
+	win.add_mind_map('mmap_1', 'SimpleGUI Architecture', [
+		'AppKit Core',
+		'4D Shaders',
+		'Audio Synth',
+		'RAD Studio',
+	], ['Native NSView', 'Metal & CoreGraphics', '16 SFX Presets', 'Live Codegen'], [
+		'#38bdf8',
+		'#ec4899',
+		'#a855f7',
+		'#22c55e',
+	], 170)
+	assert win.has_control('mmap_1')
+	assert win.get_mind_map_selected('mmap_1') == 'SimpleGUI Architecture'
+	win.set_mind_map_root('mmap_1', 'V Ecosystem', ['Compiler', 'GUI', 'Web'])
+	assert win.get_mind_map_selected('mmap_1') == 'V Ecosystem'
+	win.mind_map('Quick MindMap', ['A', 'B'], ['Sub A', 'Sub B'], ['#38bdf8', '#22c55e'],
+		150)
+
+	// 63. ER Diagram
+	win.add_er_diagram('erd_1', 'Cloud Telemetry Schema', ['users', 'projects', 'deployments'],
+		[
+			'PK id UUID|email VARCHAR|role TEXT',
+			'PK id UUID|FK owner_id UUID|name TEXT',
+			'PK id UUID|FK project_id UUID|status TEXT',
+		], 170)
+	assert win.has_control('erd_1')
+	assert win.get_er_diagram_selected('erd_1') == 'users'
+	win.set_er_diagram_tables('erd_1', ['accounts', 'invoices'], [
+		'PK id INT|name TEXT',
+		'PK id INT|FK account_id INT|total NUMERIC',
+	])
+	assert win.get_er_diagram_selected('erd_1') == 'accounts'
+	win.er_diagram('Quick ERD', ['nodes'], ['PK id INT'], 140)
+
+	// 64. Query Builder
+	win.add_query_builder('qb_1', 'AND', [
+		simplegui.QueryRule{
+			field: 'region'
+			op:    '='
+			value: 'us-east-1'
+		},
+		simplegui.QueryRule{
+			field: 'latency_ms'
+			op:    '<'
+			value: '25'
+		},
+	], 155)
+	assert win.has_control('qb_1')
+	assert win.get_query_builder_sql('qb_1').contains("region = 'us-east-1' AND latency_ms < '25'")
+	win.set_query_builder_rules('qb_1', 'OR', [
+		simplegui.QueryRule{
+			field: 'status'
+			op:    '='
+			value: '500'
+		},
+	])
+	assert win.get_query_builder_sql('qb_1').contains("status = '500'")
+	win.query_builder('AND', [
+		simplegui.QueryRule{
+			field: 'tier'
+			op:    '='
+			value: 'ultra'
+		},
+	], 140)
+
+	// 65. World Map Traffic
+	win.add_world_map_traffic('wmap_1', 'GLOBAL EDGE BACKBONE', 'US-EAST', 148.6, 3, 170)
+	assert win.has_control('wmap_1')
+	assert win.get_world_map_region('wmap_1') == 'US-EAST'
+	win.set_world_map_telemetry('wmap_1', 'AP-TOKYO', 212.4, 1)
+	assert win.get_world_map_region('wmap_1') == 'AP-TOKYO'
+	win.world_map_traffic('Quick Map', 'EU-CENTRAL', 95.0, 0, 150)
+
+	// 66. Gamepad Controller
+	win.add_gamepad_controller('pad_1', 'DUAL-STICK TELEMETRY', 0.25, -0.35, -0.15, 0.40,
+		0x05, 165)
+	assert win.has_control('pad_1')
+	assert win.get_gamepad_buttons('pad_1') == 0x05
+	win.set_gamepad_state('pad_1', -0.5, 0.5, 0.2, -0.2, 0x0F)
+	assert win.get_gamepad_buttons('pad_1') == 0x0F
+	win.gamepad_controller('Quick Pad', 0.0, 0.0, 0.0, 0.0, 0x01, 145)
+
+	// 67. CPU Core Map
+	win.add_cpu_core_map('cpu_1', 'APPLE M4 MAX · 16-CORE DIE', [
+		78.0,
+		84.0,
+		62.0,
+		91.0,
+		45.0,
+		52.0,
+		38.0,
+		67.0,
+		88.0,
+		74.0,
+		29.0,
+		33.0,
+		41.0,
+		58.0,
+		64.0,
+		72.0,
+	], 58.4, 4.4, 155)
+	assert win.has_control('cpu_1')
+	assert win.get_cpu_core_map_load('cpu_1') > 60.0
+	win.set_cpu_core_map_telemetry('cpu_1', [50.0, 50.0, 50.0, 50.0], 49.0, 4.1)
+	assert win.get_cpu_core_map_load('cpu_1') == 50.0
+	win.cpu_core_map('Quick CPU', [40.0, 60.0, 50.0, 50.0], 45.0, 3.8, 140)
+
+	// 68. Radial Menu
+	win.add_radial_menu('rmenu_1', 'COMMANDS', ['Shader', 'Synth', 'Radar', 'Deploy', 'Inspect',
+		'Export'], ['🌌', '🎹', '📡', '🚀', '🔍', '📦'], 2, 175)
+	assert win.has_control('rmenu_1')
+	assert win.get_radial_menu_selected('rmenu_1') == 2
+	win.set_radial_menu_selected('rmenu_1', 4)
+	assert win.get_radial_menu_selected('rmenu_1') == 4
+	win.radial_menu('Quick Wheel', ['One', 'Two', 'Three', 'Four'], ['1', '2', '3', '4'],
+		0, 150)
+
+	// 69. Pivot Table
+	win.add_pivot_table('piv_1', 'Global Quarterly Revenue ($M)', [
+		'North America',
+		'Europe',
+		'Asia-Pacific',
+	], ['Q1', 'Q2', 'Q3', 'Q4'], [
+		[142.0, 168.0, 194.0, 228.0],
+		[98.0, 114.0, 132.0, 156.0],
+		[84.0, 102.0, 128.0, 164.0],
+	], 170)
+	assert win.has_control('piv_1')
+	win.set_pivot_table_values('piv_1', [
+		[150.0, 175.0, 200.0, 240.0],
+		[105.0, 120.0, 140.0, 165.0],
+		[90.0, 110.0, 135.0, 175.0],
+	])
+	win.pivot_table('Quick Pivot', ['R1', 'R2'], ['C1', 'C2'], [
+		[10.0, 20.0],
+		[30.0, 40.0],
+	], 145)
+
+	// Test 6 new add_form_* row builders
+	win.add_form_multi_select('Platforms', 'f_mselect', ['macOS', 'iOS', 'Web'], ['macOS'])
+	win.add_form_file_picker('Workspace', 'f_fpick', '/Users/dev/project', 'Browse',
+		true)
+	win.add_form_pin_code('2FA Code', 'f_pin', 6)
+	win.add_form_date_range('Sprint Window', 'f_drange', '2026-10-01', '2026-10-15')
+	win.add_form_tag_input('Labels', 'f_tagin', ['vlang', 'appkit', 'shaders'])
+	win.add_form_knob('Master Gain', 'f_knob', 80)
+
+	assert win.has_control('f_mselect')
+	assert win.has_control('f_fpick')
+	assert win.has_control('f_pin')
+	assert win.has_control('f_drange')
+	assert win.has_control('f_tagin')
+	assert win.has_control('f_knob')
+
+	// Verify designer.v codegen for all 24 new control types
+	new_types := [
+		'image_compare_slider',
+		'qr_code',
+		'rich_text_editor',
+		'multi_select',
+		'file_upload_list',
+		'carousel',
+		'treemap_chart',
+		'box_plot_chart',
+		'quadrant_chart',
+		'flame_graph',
+		'video_timeline',
+		'curve_editor',
+		'mixer_channel_strip',
+		'spectrogram',
+		'attitude_indicator',
+		'schedule_planner',
+		'mind_map',
+		'er_diagram',
+		'query_builder',
+		'world_map_traffic',
+		'gamepad_controller',
+		'cpu_core_map',
+		'radial_menu',
+		'pivot_table',
+	]
+	mut controls_list := []simplegui.ControlSpec{cap: new_types.len}
+	for i, ct in new_types {
+		controls_list << simplegui.ControlSpec{
+			id:           'ctrl_${ct}'
+			control_type: ct
+			x:            20
+			y:            20 + i * 40
+			width:        320
+			height:       150
+			text:         'Demo ${ct}'
+		}
+	}
+	spec := simplegui.FormSpec{
+		title:    '24 New Controls Codegen Suite'
+		width:    1200
+		height:   900
+		controls: controls_list
+	}
+	gen_v := simplegui.generate_v_code(spec)
+	for ct in new_types {
+		assert gen_v.contains('add_${ct}(')
+	}
+	mut loaded_win := simplegui.build_window_from_spec(spec)
+	assert loaded_win.get_image_compare_split('ctrl_image_compare_slider') == 52.0
+	assert loaded_win.get_qr_code_payload('ctrl_qr_code') == 'Demo qr_code'
+	assert loaded_win.get_query_builder_sql('ctrl_query_builder').contains('SELECT * FROM telemetry WHERE')
+	assert loaded_win.get_video_timeline_playhead('ctrl_video_timeline') == 18.5
+	assert loaded_win.get_spectrogram_peak_freq('ctrl_spectrogram') == 880.0
+	assert loaded_win.get_world_map_region('ctrl_world_map_traffic') == 'US-WEST'
+}

@@ -8211,21 +8211,3 @@ app.run()
 
 **What it does in plain words:** A curated vault of 20 hardware-tiered themes (`low`, `medium`, `high`, `ultra`), 3 Polar Night themes, and 18 US Holiday Celebration themes stored as `.json` and `.ccfm.txt` 1-click share codes, accompanied by [`custom_themes/README.md`](../custom_themes/README.md) and [`custom_themes/THEME_DESIGN_STYLE_GUIDE.md`](../custom_themes/THEME_DESIGN_STYLE_GUIDE.md).
 
-### 25.5 Video Tutorials & M4 Ultra 6K 120Hz YouTube Short (With Timestamps) ([`youtube_production/`](../youtube_production/))
-
-**What it does in plain words:** Narrated vertical `9:16` (`1080×1920`) YouTube Shorts and widescreen `16:9` (`1920×1080`) video tours recorded on our flagship **Apple Mac Studio M4 Ultra (`32c CPU · 80c GPU · 192GB Unified · Pro Display XDR 6K 120Hz`)**, mixing broadcast `-16 LUFS` neural voiceover with SimpleGUI's built-in 44.1 kHz 16-bit procedural PCM sound effects.
-
-- **Strict `<60s` Vertical 9:16 YouTube Short (`0:57`)**: [`youtube_production/vlang_simplegui_youtube_short_under60s_9x16.mp4`](../youtube_production/vlang_simplegui_youtube_short_under60s_9x16.mp4)
-- **Standard Vertical 9:16 YouTube Short (`1:14`)**: [`youtube_production/vlang_simplegui_youtube_short_9x16.mp4`](../youtube_production/vlang_simplegui_youtube_short_9x16.mp4)
-- **Widescreen 16:9 Short Tour (`1:14`)**: [`youtube_production/vlang_simplegui_short_tutorial.mp4`](../youtube_production/vlang_simplegui_short_tutorial.mp4)
-- **Copy-Paste YouTube Upload Guide & Notes**: [`youtube_production/VLANG_SIMPLEGUI_SHORT_TUTORIAL_NOTES.md`](../youtube_production/VLANG_SIMPLEGUI_SHORT_TUTORIAL_NOTES.md)
-- **Reproducible Video Builder Script**: [`scripts/build_youtube_short.ts`](../scripts/build_youtube_short.ts) (`bun scripts/build_youtube_short.ts`)
-
-| Standard (`1:14`) | `<60s` Short (`0:57`) | Chapter Title | Key APIs & Controls Demonstrated |
-| :--- | :--- | :--- | :--- |
-| **`0:00`** | **`0:00`** | **Native Vlang SimpleGUI + Webview RAD Studio on M4 Ultra 6K** | `new_simple_window`, 115+ Cocoa & God-Mode controls, `begin_grid`, `begin_flex_box`, 50 themes, `play_sfx('power_up')` |
-| **`0:12`** | **`0:09`** | **Qt 6 Smart House Domotics, 270° HVAC Thermostat & 3D CAD** | `add_smart_house_floorplan`, `add_smart_thermostat`, `add_mesh_viewport_3d`, `add_sankey_chart`, `play_sfx('smart_home_chime')` |
-| **`0:24`** | **`0:18`** | **Automotive & Aerospace Digital Cockpit, LiDAR Radar & Nixie Chrono** | `add_cockpit_cluster`, `add_polar_radar_sonar`, `add_logic_analyzer`, `add_nixie_display`, `play_sfx('engine_rev')` |
-| **`0:36`** | **`0:28`** | **GOAT 4D Tesseract Shaders, Particle Physics & 50 Ultra FX Themes** | `add_shader_canvas`, `add_particle_emitter`, `add_hologram_card`, `add_themed_folder_grid`, `play_sfx('supernova_boom')` |
-| **`0:49`** | **`0:37`** | **Built-In 16-Preset Procedural PCM Synth, MIDI Piano & 16-Step Sequencer** | `play_sfx`, `play_synth_tone`, `play_piano_note`, `add_piano_keyboard`, `add_step_sequencer`, `add_node_graph`, `add_color_wheel` |
-| **`1:02`** | **`0:48`** | **Integrated `vlang_webview_rad_studio`, Drag & Drop IDE & 47 Workstations** | `add_webview_rad_studio`, `compile_webview_app_html`, `export_webview_app_html`, `generate_webview_v_code`, `play_sfx('quantum_warp')` |

@@ -128,7 +128,8 @@ pub fn is_valid_uuid(s string) bool {
 }
 
 fn pkcs7_pad(data []u8, block_size int) []u8 {
-	pad_len := block_size - (data.len % block_size)
+	bs := if block_size > 0 && block_size <= 255 { block_size } else { 16 }
+	pad_len := bs - (data.len % bs)
 	mut res := data.clone()
 	for _ in 0 .. pad_len {
 		res << u8(pad_len)
